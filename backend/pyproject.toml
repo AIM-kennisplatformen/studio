@@ -83,8 +83,6 @@ follow_imports = "skip"
 [tool.pixi.workspace]
 channels = [
   "https://conda.anaconda.org/conda-forge",
-  "https://repo.prefix.dev/pypdfium2-public",
-  "https://repo.prefix.dev/pytorch",
 ]
 platforms = ["linux-64", "linux-aarch64", "osx-arm64", "win-64"]
 
