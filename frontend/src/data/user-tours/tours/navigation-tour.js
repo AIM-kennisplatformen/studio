@@ -268,7 +268,7 @@ export function startTour(question = TOUR_QUESTION) {
   if (activeTour) return;
 
   const initialNodeId = store.get(selectedNodeAtom)?.id;
-  addTourMessage("user", question);
+  if (question) addTourMessage("user", question);
 
   activeTour = driver({
     steps: buildSteps(),

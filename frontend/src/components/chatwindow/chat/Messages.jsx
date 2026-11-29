@@ -21,6 +21,7 @@ import {
 import SystemMessage from "./message/SystemMessage";
 import UserMessage from "./message/UserMessage";
 import AiMessage from "./message/AiMessage";
+import { MESSAGE_TYPES, RESPONSE_STATUS } from "@/lib/utils";
 
 export default function Messages({
   feedbackText,
@@ -50,7 +51,12 @@ export default function Messages({
     const prevStatus = prevStatusRef.current;
     prevStatusRef.current = status;
 
-    if (status !== "ready" || !["thinking", "streaming"].includes(prevStatus))
+    if (
+      status !== RESPONSE_STATUS.READY ||
+      ![RESPONSE_STATUS.THINKING, RESPONSE_STATUS.STREAMING].includes(
+        prevStatus
+      )
+    )
       return;
     if (!lastDoneKey) return;
     if (!shouldLog.current) return;
@@ -88,56 +94,79 @@ export default function Messages({
         <div className="flex-1" />
         {reversedMessages
           .filter(({ name }) =>
-            showSystemMessages ? true : name !== "system_prompt"
+            showSystemMessages ? true : name !== MESSAGE_TYPES.SYSTEM_PROMPT
           )
-          .map(({ key, value, name, previousName, sessionId, reverted }) => {
-            switch (name) {
-              case "system_prompt":
-                return <SystemMessage key={key} value={value} />;
-              case "ai":
-                return (
-                  <AiMessage
-                    key={key}
-                    index={key}
-                    value={value}
-                    lastDoneKey={lastDoneKey}
-                    status={status}
-                    lastDoneMessage={lastDoneMessage}
-                    questionForFeedback={questionForFeedback}
-                    // setShowFeedback={setShowFeedback}
-                    setFeedbackText={setFeedbackText}
-                    feedbackText={feedbackText}
-                    // showFeedback={showFeedback}
-                  />
-                );
-              case "tour_message":
-                return (
-                  <div key={key} data-tour="selection-message">
-                    <SystemMessage value={value} />
-                  </div>
-                );
-              case "session_title_updated":
-                return (
-                  <SystemMessage
-                    key={key}
-                    value={value}
-                    reverted={reverted}
-                    previousName={previousName}
-                    onButtonClick={
-                      previousName && !reverted
-                        ? () => handleUndoTitle(key, sessionId, previousName)
-                        : undefined
-                    }
-                    type={"adaptiveTitleMessage"}
-                  />
-                );
-            }
+          .map(
+            ({
+              key,
+              value,
+              name,
+              previousName,
+              sessionId,
+              reverted,
+              action,
+            }) => {
+              switch (name) {
+                case MESSAGE_TYPES.SYSTEM_PROMPT:
+                  return <SystemMessage key={key} value={value} />;
+                case MESSAGE_TYPES.AI:
+                  return (
+                    <AiMessage
+                      key={key}
+                      index={key}
+                      value={value}
+                      lastDoneKey={lastDoneKey}
+                      status={status}
+                      lastDoneMessage={lastDoneMessage}
+                      questionForFeedback={questionForFeedback}
+                      // setShowFeedback={setShowFeedback}
+                      setFeedbackText={setFeedbackText}
+                      feedbackText={feedbackText}
+                      // showFeedback={showFeedback}
+                    />
+                  );
+                case MESSAGE_TYPES.TOUR:
+                  return (
+                    <div
+                      className="flex flex-row"
+                      key={key}
+                      data-tour="selection-message">
+                      <SystemMessage value={value} />
+                    </div>
+                  );
+                case MESSAGE_TYPES.REPLAY_TOUR:
+                  return (
+                    <div className="flex flex-row" key={key}>
+                      <SystemMessage
+                        type={"replayTourMessage"}
+                        value={value}
+                        onButtonClick={action}
+                      />
+                    </div>
+                  );
+                case MESSAGE_TYPES.SESSION_TITLE:
+                  return (
+                    <SystemMessage
+                      key={key}
+                      value={value}
+                      reverted={reverted}
+                      previousName={previousName}
+                      onButtonClick={
+                        previousName && !reverted
+                          ? () => handleUndoTitle(key, sessionId, previousName)
+                          : undefined
+                      }
+                      type={"adaptiveTitleMessage"}
+                    />
+                  );
+              }
 
-            return <UserMessage key={key} value={value} />;
-          })}
-        {status === "thinking" && (
+              return <UserMessage key={key} value={value} />;
+            }
+          )}
+        {status === RESPONSE_STATUS.THINKING && (
           <div>
-            <Reasoning isStreaming={status === "thinking"}>
+            <Reasoning isStreaming={status === RESPONSE_STATUS.THINKING}>
               <ReasoningTrigger className="!text-primary !cursor-text !bg-transparent">
                 🧠 Thinking...
               </ReasoningTrigger>

@@ -16,10 +16,12 @@ import {
 import {
   helpMode,
   messagesAtom,
+  previousTourIdAtom,
   textAtom,
   textStatusAtom,
 } from "../../../lib/atoms.js";
 import { startTour } from "@/data/user-tours/tourHandler";
+import { addMessage, MESSAGE_TYPES, RESPONSE_STATUS } from "@/lib/utils";
 
 export default function ChatInput({
   // setShowFeedback,
@@ -35,6 +37,7 @@ export default function ChatInput({
   const [text, setText] = useAtom(textAtom);
   const [status, setStatus] = useAtom(textStatusAtom);
   const setMessages = useSetAtom(messagesAtom);
+  const [previousTourId, setPreviousTourId] = useAtom(previousTourIdAtom);
 
   const isHelpModeActive = useAtom(helpMode);
 
@@ -50,7 +53,7 @@ export default function ChatInput({
       ...prev,
     ]);
 
-    setStatus("thinking");
+    setStatus(RESPONSE_STATUS.THINKING);
 
     let activeSession = currentChat;
     if (activeSession === null) {
@@ -101,15 +104,21 @@ export default function ChatInput({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!text || status !== "ready") return;
+    if (!text || status !== RESPONSE_STATUS.READY) return;
 
     if (isHelpModeActive) {
-      setStatus("thinking");
+      setStatus(RESPONSE_STATUS.THINKING);
       const selection = await chooseTour(text);
-      setStatus("ready");
+      setStatus(RESPONSE_STATUS.READY);
 
       if (startTour(selection, text)) {
         setText("");
+        setPreviousTourId(selection.tour_id);
+        addMessage(
+          `You started the ${previousTourId} tour`,
+          MESSAGE_TYPES.REPLAY_TOUR,
+          () => startTour(selection, null)
+        );
       }
       return;
     } else {
@@ -128,8 +137,12 @@ export default function ChatInput({
         />
         <PromptInputToolbar className="ml-2">
           <PromptInputSubmit
-            disabled={!text || status !== "ready"}
-            status={status === "thinking" ? "submitted" : status}
+            disabled={!text || status !== RESPONSE_STATUS.READY}
+            status={
+              status === RESPONSE_STATUS.THINKING
+                ? RESPONSE_STATUS.SUBMITTED
+                : status
+            }
             className="!bg-primary hover:!bg-primary-dark !text-white"
           />
         </PromptInputToolbar>
