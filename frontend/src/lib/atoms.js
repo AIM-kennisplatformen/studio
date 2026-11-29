@@ -1,5 +1,6 @@
 import { atom } from "jotai";
 import { customAlphabet } from "nanoid";
+import { TOUR_IDS } from "./utils";
 
 // Generate chat ID: 20 chars grouped in 5s with hyphens (xxxxx-xxxxx-xxxxx-xxxxx)
 const alphabet =
@@ -58,3 +59,5 @@ export const helpMode = atom(true);
 
 // Incremented each time the graph viewport finishes moving (pan/zoom/animation)
 export const graphMoveEndTriggerAtom = atom(0);
+
+export const previousTourIdAtom = atom(TOUR_IDS.NONE);

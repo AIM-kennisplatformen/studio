@@ -45,7 +45,7 @@ const STEPS = [
 export function startTour(question = TOUR_QUESTION) {
   if (activeTour) return;
 
-  addUserMessage(question);
+  if (question) addUserMessage(question);
 
   activeTour = driver({
     steps: STEPS,
