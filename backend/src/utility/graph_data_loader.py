@@ -47,6 +47,8 @@ class KnowledgeGraphData:
         with open(data_path, "r", encoding="utf-8") as f:
             data = _json_object(cast(JsonValue, json.load(f)), "graph data")
 
+        attributes: dict[str, JsonValue] = {}
+
         # Convert nuggets to Node models
         for nugget_value in _json_array(data.get("nuggets", []), "nuggets"):
             nugget = _json_object(nugget_value, "nugget")
@@ -70,7 +72,6 @@ class KnowledgeGraphData:
             relationship = _json_object(relationship_value, "relationship")
             rel_id = _required_int(relationship, "id")
 
-            attributes: dict[str, JsonValue] = {}
             description = _optional_str(relationship, "description")
             if description is not None:
                 attributes["description"] = description
