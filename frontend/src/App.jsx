@@ -1,12 +1,12 @@
 import { useState, useRef, useEffect } from "react";
 import "./index.css";
 import ChatWindow from "./components/chatwindow/ChatWindow.jsx";
-import Graph from "./components/graph/Graph.jsx";
 import { ReactFlowProvider } from "@xyflow/react";
 import { fetchGraphAnswer as fetchAnswer } from "./data/graphResponse.js";
 import { useAtomValue } from "jotai";
 import { graphRefetchTriggerAtom } from "./lib/atoms";
 import { FeedbackButton } from "./components/FeedbackButton.jsx";
+import GraphWindow from "./components/graph/GraphWindow";
 
 const RESIZER_WIDTH = 4; // px, matches the `w-1` resizer handle
 const CHAT_MIN_WIDTH = 448; // px, single source of truth for the chat pane's min-width
@@ -81,7 +81,7 @@ export default function App() {
       <div
         className={`h-full overflow-hidden bg-gray-100 width-[${leftWidth}%]`}>
         <ReactFlowProvider>
-          <Graph data={data} width={leftWidth} />
+          <GraphWindow data={data} width={leftWidth} />
         </ReactFlowProvider>
       </div>
 

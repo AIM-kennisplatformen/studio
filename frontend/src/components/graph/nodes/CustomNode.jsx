@@ -1,6 +1,7 @@
 /* Copied of PoC-Robert-React-Flow */
 import { Handle, Position } from "@xyflow/react";
 import { useRef, useLayoutEffect, useState } from "react";
+import { cn } from "../../../lib/utils";
 
 export function CustomNode({ data, isConnectable }) {
   const distance = data.distance ?? null;
@@ -29,7 +30,6 @@ export function CustomNode({ data, isConnectable }) {
   const wrapperHeight = contentHeight * scale;
 
   // Calculate styling
-  const fontWeight = isSelected ? "bold" : data.fontWeight || "normal";
   const zIndex = isSelected ? 1000 : "auto";
 
   return (
@@ -105,7 +105,11 @@ export function CustomNode({ data, isConnectable }) {
       {/* Inner content div - centered and scaled */}
       <div
         ref={contentRef}
-        className={`custom-node ${data.isFocused ? "focussed-node" : ""}`}
+        className={cn(
+          "custom-node",
+          data.isFocused && "focussed-node",
+          data.nodeType && `${data.nodeType}-node`
+        )}
         style={{
           position: "absolute",
           top: "50%",
@@ -113,7 +117,6 @@ export function CustomNode({ data, isConnectable }) {
           transform: `translate(-50%, -50%) scale(${scale})`,
           transformOrigin: "center center",
           width: baseWidth,
-          fontWeight,
           cursor: "default",
         }}>
         {/* Flexbox container with content */}

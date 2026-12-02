@@ -186,19 +186,3 @@ button:hover {
     @apply bg-background text-foreground;
   }
 }
-
-.custom-node {
-  background: #ffffff;
-  color: var(--primary);
-  border: 2px solid var(--primary);
-  border-radius: 8px;
-  padding: 8px;
-  font-size: 12px;
-  white-space: pre-wrap;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-}
-
-.custom-node.focussed-node {
-  background: var(--primary);
-  color: var(--primary-foreground);
-}

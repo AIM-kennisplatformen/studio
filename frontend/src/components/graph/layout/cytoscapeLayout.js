@@ -193,6 +193,34 @@ export function applyColaLayout(
   return newPositions;
 }
 
+function mulberry32(seed) {
+  return function () {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const FCOSE_LAYOUT_SEED = 42;
+
+export const DEFAULT_FCOSE_OPTIONS = {
+  quality: "default",
+  deterministic: false,
+  nodeSeparation: 200,
+  idealEdgeLength: 300,
+  nodeRepulsion: 45000,
+  gravity: 0.25,
+  gravityRange: 3.8,
+  numIter: 2500,
+  nodeDimensionsIncludeLabels: false,
+  tile: true,
+  initialEnergyOnIncremental: 0.3,
+  edgeElasticity: 0.45,
+  edgeStyle: "smoothstep",
+};
+
 /**
  * Apply fcose layout using cytoscape.js in headless mode
  * fCoSE (fast Compound Spring Embedder) is a fast, high-quality layout algorithm
@@ -202,6 +230,8 @@ export function applyColaLayout(
  * @returns {Object} Map of node IDs to new positions
  */
 export function applyFcoseLayout(nodes, edges, options = {}) {
+  const { deterministic, edgeStyle, ...fcoseOptions } = options;
+
   // Create headless cytoscape instance with node dimensions
   const cy = cytoscape({
     headless: true,
@@ -226,11 +256,20 @@ export function applyFcoseLayout(nodes, edges, options = {}) {
     nodeDimensionsIncludeLabels: false,
     uniformNodeDimensions: false,
     packComponents: true, // Pack connected components
-    ...options,
+    ...fcoseOptions,
   });
 
-  // Run the layout synchronously
-  layout.run();
+  if (deterministic) {
+    const originalRandom = Math.random;
+    Math.random = mulberry32(FCOSE_LAYOUT_SEED);
+    try {
+      layout.run();
+    } finally {
+      Math.random = originalRandom;
+    }
+  } else {
+    layout.run();
+  }
 
   // Extract new positions
   const newPositions = {};

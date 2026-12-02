@@ -1,5 +1,21 @@
 import React from "react";
-import { BaseEdge, EdgeLabelRenderer, getSmoothStepPath } from "@xyflow/react";
+import {
+  BaseEdge,
+  EdgeLabelRenderer,
+  getBezierPath,
+  getSmoothStepPath,
+  getStraightPath,
+} from "@xyflow/react";
+
+const getStepPath = (params) =>
+  getSmoothStepPath({ ...params, borderRadius: 0 });
+
+const pathGenerators = {
+  straight: getStraightPath,
+  step: getStepPath,
+  smoothstep: getSmoothStepPath,
+  bezier: getBezierPath,
+};
 
 export const SolidEdge = ({
   id,
@@ -14,8 +30,11 @@ export const SolidEdge = ({
   label,
   labelStyle,
   labelBgStyle,
+  data,
 }) => {
-  const [edgePath, labelX, labelY] = getSmoothStepPath({
+  const getPath = pathGenerators[data?.pathType] || getSmoothStepPath;
+
+  const [edgePath, labelX, labelY] = getPath({
     sourceX,
     sourceY,
     sourcePosition,
@@ -29,12 +48,8 @@ export const SolidEdge = ({
       <BaseEdge
         id={id}
         path={edgePath}
-        style={{
-          ...style,
-          stroke: "var(--primary)",
-          strokeWidth: 2,
-          strokeDasharray: "none",
-        }}
+        className="custom-solid-edge"
+        style={style}
         markerEnd={markerEnd}
       />
 

@@ -4,7 +4,7 @@ import "@xyflow/react/dist/style.css";
 import { CustomNode } from "./nodes/CustomNode";
 import { SolidEdge } from "./nodes/CustomEdge";
 import { getEdgeHandles } from "./graphUtils";
-import { applyDagreLayout } from "./layout/cytoscapeLayout";
+import { applyFcoseLayout } from "./layout/cytoscapeLayout";
 import { useAtom, useAtomValue } from "jotai";
 import {
   nodesAtom,
@@ -29,7 +29,66 @@ function getSubgraph(data, nodeId) {
   };
 }
 
-export default function Graph({ data, width }) {
+function getNodeType(nodeId, centerId, edges) {
+  const connects = (sourceId, targetId) =>
+    edges.some(
+      (e) =>
+        String(e.source_id) === sourceId && String(e.target_id) === targetId
+    );
+  if (connects(nodeId, centerId)) return "parent";
+  if (connects(centerId, nodeId)) return "child";
+  return undefined;
+}
+
+function buildConstraintOptions(constraints, activeNodeIds) {
+  const isActive = (id) => activeNodeIds.has(String(id));
+
+  const fixed = constraints.fixed
+    .filter((c) => isActive(c.nodeId))
+    .map((c) => ({ nodeId: String(c.nodeId), position: c.position }));
+
+  const alignment = constraints.alignment.reduce(
+    (acc, c) => {
+      const ids = c.nodeIds.map(String).filter(isActive);
+      if (ids.length >= 2) acc[c.type].push(ids);
+      return acc;
+    },
+    { horizontal: [], vertical: [] }
+  );
+
+  const relative = constraints.relative
+    .filter((c) =>
+      c.left
+        ? isActive(c.left) && isActive(c.right)
+        : isActive(c.top) && isActive(c.bottom)
+    )
+    .map((c) =>
+      c.left
+        ? { left: String(c.left), right: String(c.right), gap: c.gap }
+        : { top: String(c.top), bottom: String(c.bottom), gap: c.gap }
+    );
+
+  const alignmentConstraint = Object.fromEntries(
+    Object.entries(alignment).filter(([, groups]) => groups.length > 0)
+  );
+
+  return {
+    fixed,
+    alignmentConstraint:
+      Object.keys(alignmentConstraint).length > 0
+        ? alignmentConstraint
+        : undefined,
+    relativePlacementConstraint: relative.length > 0 ? relative : undefined,
+  };
+}
+
+export default function Graph({
+  data,
+  width,
+  options,
+  constraints,
+  layoutRun,
+}) {
   const [nodes, setNodes] = useAtom(nodesAtom);
   const [edges, setEdges] = useAtom(edgesAtom);
   const [selectedNode, setSelectedNode] = useAtom(selectedNodeAtom);
@@ -45,6 +104,7 @@ export default function Graph({ data, width }) {
   const layoutNodesRef = useRef(layoutNodes);
   const selectedNodeRef = useRef(null);
   const allPositionsRef = useRef(new Map());
+  const appliedLayoutRef = useRef(null);
 
   useEffect(() => {
     layoutNodesRef.current = layoutNodes;
@@ -94,6 +154,9 @@ export default function Graph({ data, width }) {
           data: {
             label: node.title,
             isFocused: isCenter,
+            nodeType: isCenter
+              ? undefined
+              : getNodeType(String(node.id), String(centerId), graphData.edges),
           },
         };
         nodeMap.set(reactFlowNode.id, reactFlowNode);
@@ -120,6 +183,7 @@ export default function Graph({ data, width }) {
             target: String(edge.target_id),
             label: edge.labelToTarget,
             type: "solid",
+            data: { pathType: options.edgeStyle },
             sourceHandle,
             targetHandle,
             labelStyle: { fill: "#666", fontSize: 10 },
@@ -128,34 +192,25 @@ export default function Graph({ data, width }) {
         })
         .filter(Boolean);
 
-      const fixedNodes = newNodes.filter((n) => previousPositions.has(n.id));
+      const { fixed, alignmentConstraint, relativePlacementConstraint } =
+        buildConstraintOptions(constraints, new Set(newNodes.map((n) => n.id)));
+      const userFixedIds = new Set(fixed.map((c) => c.nodeId));
+      const previouslyPlaced = newNodes
+        .filter((n) => previousPositions.has(n.id) && !userFixedIds.has(n.id))
+        .map((n) => ({ nodeId: n.id, position: n.position }));
 
-      // Apply dagre layout to new nodes, keeping fixed nodes in place
-      const layoutPositions = applyDagreLayout(newNodes, newEdges, {
-        quality: "proof",
-        nodeSeparation: 200,
-        idealEdgeLength: 300,
-        nodeRepulsion: 50000,
-        maxIterations: 2000,
-        animationDuration: 1000,
-        gravity: 0.05,
-        numIter: 5000,
-        tile: true,
-        tilingPaddingVertical: 20,
-        tilingPaddingHorizontal: 20,
-        incremental: true,
-        nodeDimensionsIncludeLabels: true,
-        fixedNodeConstraint: fixedNodes.map((n) => ({
-          nodeId: n.id,
-          position: n.position,
-        })),
+      // Apply fcose layout to new nodes, keeping fixed nodes in place
+      const layoutPositions = applyFcoseLayout(newNodes, newEdges, {
+        ...options,
+        fixedNodeConstraint: [...fixed, ...previouslyPlaced],
+        alignmentConstraint,
+        relativePlacementConstraint,
       });
 
-      // Merge positions: keep old positions, use layout positions for new nodes
       const mergedNodes = newNodes.map((n) => ({
         ...n,
         position:
-          previousPositions.get(n.id) || layoutPositions[n.id] || n.position,
+          layoutPositions[n.id] || previousPositions.get(n.id) || n.position,
       }));
 
       // Persist positions for all seen nodes across subgraph changes
@@ -176,7 +231,15 @@ export default function Graph({ data, width }) {
         }
       }
     },
-    [centerNodeInView, setEdges, setLayoutNodes, setNodes, setSelectedNode]
+    [
+      centerNodeInView,
+      setEdges,
+      setLayoutNodes,
+      setNodes,
+      setSelectedNode,
+      options,
+      constraints,
+    ]
   );
 
   // On first load show node 1's neighbourhood; on refetch just update fullDataRef
@@ -186,6 +249,23 @@ export default function Graph({ data, width }) {
     fullDataRef.current = data;
     if (isFirstLoad) prepareGraphData(getSubgraph(data, 1));
   }, [data, prepareGraphData]);
+
+  useEffect(() => {
+    const applied = appliedLayoutRef.current;
+    appliedLayoutRef.current = { prepareGraphData, layoutRun };
+    if (
+      applied === null ||
+      (applied.prepareGraphData === prepareGraphData &&
+        applied.layoutRun === layoutRun)
+    )
+      return;
+    if (!fullDataRef.current) return;
+    const centerId = Number(selectedNodeRef.current?.id ?? 1);
+    allPositionsRef.current = new Map();
+    prepareGraphData(getSubgraph(fullDataRef.current, centerId), centerId);
+    const centerNode = nodesRef.current.find((n) => n.id === String(centerId));
+    if (centerNode) centerNodeInView(centerNode);
+  }, [prepareGraphData, layoutRun, centerNodeInView]);
 
   const onNodeClick = useCallback(
     (_, node) => {
