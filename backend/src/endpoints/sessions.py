@@ -1,4 +1,4 @@
-from typing import Literal, cast
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
@@ -29,10 +29,7 @@ async def list_sessions(user: CurrentUser) -> list[Session]:
 @sessions_router.post("/sessions", response_model=Session)
 async def create_session(request: Request, user: CurrentUser) -> Session:
     user_id: str = user["sub"]
-    title_type = cast(
-        Literal["static", "dynamic"],
-        request.session.get("title_type", "dynamic"),
-    )
+    title_type: Literal["static", "dynamic"] = "dynamic"
     session: Session = await postgres_store.create_session(
         user_id, title_type=title_type
     )

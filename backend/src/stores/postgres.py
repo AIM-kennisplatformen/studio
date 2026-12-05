@@ -181,7 +181,7 @@ class PostgresStore:
             _ = await conn.execute(
                 """
                 ALTER TABLE sessions
-                ADD COLUMN IF NOT EXISTS title_type TEXT NOT NULL DEFAULT 'static'
+                ADD COLUMN IF NOT EXISTS title_type TEXT NOT NULL DEFAULT 'dynamic'
                 """
             )
             _ = await conn.execute(
@@ -226,7 +226,7 @@ class PostgresStore:
         self,
         user_id: str,
         name: str = DEFAULT_SESSION_NAME,
-        title_type: str = "static",
+        title_type: Literal["static", "dynamic"] = "dynamic",
     ) -> Session:
         """Create and return a new session for a user."""
         self._ensure_connected()
@@ -499,7 +499,7 @@ class PostgresStore:
         user_id: str,
         session_id: UUID,
         name: str | None = None,
-        title_type: str | None = None,
+        title_type: Literal["static", "dynamic"] | None = None,
         title_overwritten: bool | None = None,
         last_title_message_count: int | None = None,
     ) -> Session | None:
