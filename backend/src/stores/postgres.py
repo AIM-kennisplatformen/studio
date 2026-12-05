@@ -198,29 +198,12 @@ class PostgresStore:
             )
 
     @staticmethod
-    def _row_to_session(row: object) -> Session:
-        data = cast(SessionRow, row)
-        return Session(
-            session_id=data["session_id"],
-            user_id=data["user_id"],
-            name=data["name"],
-            updated_at=data["updated_at"],
-            message_count=data["message_count"],
-            title_type=data["title_type"],
-            title_overwritten=data["title_overwritten"],
-            last_title_message_count=data["last_title_message_count"],
-        )
+    def _row_to_session(row: asyncpg.Record) -> Session:
+        return Session.model_validate(dict(row))
 
     @staticmethod
-    def _row_to_message(row: object) -> SessionMessage:
-        data = cast(MessageRow, row)
-        return SessionMessage(
-            message_id=data["message_id"],
-            role=data["role"],
-            content=data["content"],
-            created_at=data["created_at"],
-            updated_at=data["updated_at"],
-        )
+    def _row_to_message(row: asyncpg.Record) -> SessionMessage:
+        return SessionMessage.model_validate(dict(row))
 
     async def create_session(
         self,
@@ -250,6 +233,8 @@ class PostgresStore:
             now,
             title_type,
         )
+        if row is None:
+            raise RuntimeError("INSERT ... RETURNING returned no row")
         return self._row_to_session(row)
 
     async def list_sessions(self, user_id: str) -> list[Session]:
@@ -426,6 +411,8 @@ class PostgresStore:
                     now,
                 )
 
+                if row is None:
+                    raise RuntimeError("INSERT ... RETURNING returned no row")
         return self._row_to_message(row)
 
     async def list_messages(
