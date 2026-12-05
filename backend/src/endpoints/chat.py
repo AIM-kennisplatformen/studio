@@ -511,7 +511,10 @@ async def send_message(sid: str, data: dict[str, object]) -> None:
 
         if dialogue_state_asked or selected_subnode != "root":
             try:
-                if user_msg.lower() == "yes":
+                prior_question = ctx.get("latest_question") or ctx.get(
+                    "previous_question"
+                )
+                if prior_question and user_msg.lower() == "yes":
                     # Use prefetched if available
                     if prefetched:
                         full_response = prefetched
@@ -543,15 +546,11 @@ async def send_message(sid: str, data: dict[str, object]) -> None:
                         langfuse.flush()
                         return
 
-                    question = (
-                        ctx.get("latest_question")
-                        or ctx.get("previous_question")
-                        or user_msg
-                    )
+                    question = prior_question
                 else:
                     ctx["latest_question"] = user_msg
                     ctx["prefetched"] = {}
-                    question = ctx["latest_question"]
+                    question = user_msg
 
                 await fetch_subnode_stream(
                     user_id,
