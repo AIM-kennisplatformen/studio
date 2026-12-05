@@ -1,4 +1,6 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
+import { useAtom } from "jotai";
+import { helpMode } from "@/lib/atoms";
 import Chat from "./chat/Chat";
 import UserMenu from "./UserMenu";
 import ChatSessionOverview from "./ChatSessionOverview";
@@ -12,6 +14,17 @@ export default function ChatWindow() {
   const [currentChat, setCurrentChat] = useState(null);
   const [chatActive, setChatActive] = useState(true);
   const [pendingMessage, setPendingMessage] = useState(null);
+  const [isHelpModeActive, setIsHelpModeActive] = useAtom(helpMode);
+
+  // Opening the chat overview turns help mode off
+  useEffect(() => {
+    if (!chatActive) setIsHelpModeActive(false);
+  }, [chatActive, setIsHelpModeActive]);
+
+  // Swaps the primary theme colors app-wide, see .help-mode in index.css
+  useEffect(() => {
+    document.documentElement.classList.toggle("help-mode", isHelpModeActive);
+  }, [isHelpModeActive]);
 
   const handleTitleUpdate = useCallback((sessionId, name) => {
     setCurrentChat((prev) =>
