@@ -113,7 +113,7 @@ function ChatHeader({
                 onKeyDown={handleKeyDown}
                 autoFocus
                 // De input zelf heeft geen achtergrond of borders meer
-                className="font-inherit text-primary w-full min-w-[150px] bg-transparent py-[0.4em] pr-2 pl-[1.2em] text-[1em] leading-normal font-medium outline-none"
+                className="font-inherit text-primary w-full min-w-37.5 bg-transparent py-[0.4em] pr-2 pl-[1.2em] text-[1em] leading-normal font-medium outline-none"
                 aria-label="Edit Chat Name"
               />
               <div className="flex items-center gap-0.5">
@@ -122,7 +122,7 @@ function ChatHeader({
                   title="Save chat name"
                   onClick={handleSave}
                   // Transparante achtergrond, hover effect blijft
-                  className="flex h-6 w-6 items-center justify-center rounded-md !bg-white transition-all duration-200 hover:!bg-gray-200"
+                  className="flex h-6 w-6 items-center justify-center rounded-md bg-white! transition-all duration-200 hover:bg-gray-200!"
                   aria-label="Save chat title">
                   <Check className="h-4 w-4 shrink-0 text-green-600" />
                 </button>
@@ -130,7 +130,7 @@ function ChatHeader({
                   type="button"
                   title="Cancel chat name"
                   onClick={handleCancel}
-                  className="flex h-6 w-6 items-center justify-center rounded-md !bg-white transition-all duration-200 hover:!bg-gray-200"
+                  className="flex h-6 w-6 items-center justify-center rounded-md bg-white! transition-all duration-200 hover:bg-gray-200!"
                   aria-label="Cancel editing">
                   <X className="h-4 w-4 shrink-0 text-red-500" />
                 </button>
@@ -153,7 +153,7 @@ function ChatHeader({
                       setIsEditing(true);
                     }
                   }}
-                  className="mr-3 flex h-6 w-6 items-center justify-center rounded-md !bg-white opacity-0 transition-all duration-200 group-hover:opacity-100 hover:!bg-gray-200"
+                  className="mr-3 flex h-6 w-6 items-center justify-center rounded-md bg-white! opacity-0 transition-all duration-200 group-hover:opacity-100 hover:bg-gray-200!"
                   aria-label="Edit chat title">
                   <PencilIcon className="text-primary h-4 w-4 shrink-0" />
                 </button>
