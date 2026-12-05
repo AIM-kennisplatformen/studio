@@ -167,7 +167,7 @@ export default function Messages({
         {status === RESPONSE_STATUS.THINKING && (
           <div>
             <Reasoning isStreaming={status === RESPONSE_STATUS.THINKING}>
-              <ReasoningTrigger className="!text-primary !cursor-text !bg-transparent">
+              <ReasoningTrigger className="text-primary! cursor-text! bg-transparent!">
                 🧠 Thinking...
               </ReasoningTrigger>
             </Reasoning>

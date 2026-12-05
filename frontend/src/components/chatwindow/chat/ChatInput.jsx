@@ -143,7 +143,7 @@ export default function ChatInput({
                 ? RESPONSE_STATUS.SUBMITTED
                 : status
             }
-            className="!bg-primary hover:!bg-primary-dark !text-white"
+            className="bg-primary! hover:bg-primary-dark! text-white!"
           />
         </PromptInputToolbar>
       </PromptInput>
