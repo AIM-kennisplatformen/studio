@@ -11,6 +11,8 @@ export default function GraphWindow({ data, width }) {
   const [constraints, setConstraints] = useState(DEFAULT_CONSTRAINTS);
   const [layoutRun, setLayoutRun] = useState(0);
 
+  const VERSION = 1;
+
   const applyLayout = () => setLayoutRun((run) => run + 1);
 
   return (
@@ -26,6 +28,7 @@ export default function GraphWindow({ data, width }) {
         constraints={constraints}
         setConstraints={setConstraints}
         onApply={applyLayout}
+        version={VERSION}
       />
       <Graph
         data={data}

@@ -37,6 +37,7 @@ export default function LayoutMenu({
   constraints,
   setConstraints,
   onApply,
+  version,
 }) {
   const [menuOpen, setMenuOpen] = useState(true);
   const [currentView, setCurrentView] = useState(LayoutView.OPTIONS);
@@ -88,6 +89,15 @@ export default function LayoutMenu({
       aria-label="Graph settings">
       <LayoutMenuHeader
         tabs={TABS}
+        prompt={prompt}
+        options={options}
+        styles={styles}
+        constraints={constraints}
+        setPrompt={setPrompt}
+        setOptions={setOptions}
+        setStyles={setStyles}
+        setConstraints={setConstraints}
+        version={version}
         currentView={currentView}
         setCurrentView={setCurrentView}
         onClose={() => setMenuOpen(false)}
