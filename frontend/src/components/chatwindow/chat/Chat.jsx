@@ -9,11 +9,12 @@ import {
   textStatusAtom,
   lastDoneMessageKeyAtom,
   selectedNodeAtom,
+  helpMode,
 } from "../../../lib/atoms";
 import { getChatSessionDetails, setActiveChatSession } from "../../../data/api";
 import Messages from "./Messages";
 import InputArea from "./ChatInput";
-import { RotateCw } from "lucide-react";
+import { CircleQuestionMark, RotateCw } from "lucide-react";
 
 function mapRestoredMessages(sessionMessages) {
   const restoredMessages = sessionMessages.map((message, index) => ({
@@ -48,6 +49,7 @@ export default function Chat({
   const focusNodeLabel = selectedNode?.data
     ? selectedNode?.data.label
     : "No nodes available";
+  const [isHelpModeActive, setIsHelpModeActive] = useAtom(helpMode);
 
   useEffect(() => {
     let isCurrent = true;
@@ -126,8 +128,19 @@ export default function Chat({
         )}
       </div>
       <div className="shrink-0 border-t border-gray-200 bg-white">
-        <div className="text-primary ms-5 w-min truncate pt-1 text-xs hover:cursor-default">
+        <div className="text-primary flex items-center justify-between truncate px-5 pt-2 text-xs hover:cursor-default">
           <p className="italic">Focus: {focusNodeLabel}</p>
+          <button
+            className={`border-primary! flex flex-row gap-2 p-3! transition-colors duration-300 ${
+              isHelpModeActive
+                ? "bg-primary! hover:bg-primary-dark! text-white!"
+                : "text-primary! hover:text-primary-dark! bg-white! hover:bg-gray-200!"
+            }`}
+            aria-pressed={isHelpModeActive}
+            onClick={() => setIsHelpModeActive(!isHelpModeActive)}>
+            <CircleQuestionMark className="size-4" />
+            <p>How it works</p>
+          </button>
         </div>
         <InputArea
           // setShowFeedback={setShowFeedback}

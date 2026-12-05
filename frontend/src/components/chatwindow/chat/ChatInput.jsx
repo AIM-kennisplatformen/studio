@@ -39,7 +39,7 @@ export default function ChatInput({
   const setMessages = useSetAtom(messagesAtom);
   const [previousTourId, setPreviousTourId] = useAtom(previousTourIdAtom);
 
-  const isHelpModeActive = useAtom(helpMode);
+  const [isHelpModeActive] = useAtom(helpMode);
 
   const { send } = useChatWebSocket(setStatus, onTitleUpdate);
 
