@@ -1,5 +1,6 @@
 import asyncio
 import time
+from typing import cast
 from uuid import UUID, uuid4
 
 import socketio
@@ -29,11 +30,13 @@ from src.config import (
 )
 from src.endpoints.graph import (
     SUBNODE_MAP,
-    _default_user_graph_context,
+    default_user_graph_context,
     fetch_subnode_stream,
     user_graph_contexts,
 )
+from src.models.auth import AuthentikUser
 from src.models.chat_message import ChatMessage
+from src.models.json_value import JsonValue
 from src.models.session import Session as ChatSession
 from src.models.session import SessionMessage, TitleCandidate
 from src.stores.postgres import DEFAULT_SESSION_NAME, postgres_store
@@ -68,7 +71,10 @@ register_socketio(sio)
 
 # Starlette strips the mount prefix before forwarding requests to this app, so
 # every request reaching it is already a Socket.IO request.
-socket_app = socketio.ASGIApp(sio, socketio_path=None)
+#
+# python-socketio stubs type socketio_path as str, but runtime accepts None
+# to route all traffic here after Starlette strips the mount prefix.
+socket_app = socketio.ASGIApp(sio, socketio_path=None)  # pyright: ignore[reportArgumentType]
 chat_router = APIRouter()
 
 _title_generation_locks: set[str] = set()
@@ -80,13 +86,26 @@ _pending_title_candidates: dict[str, TitleCandidate] = {}
 CANDIDATE_TITLE_TIMEOUT_SECONDS = 20.0
 
 
-def _resolve_selected_subnode(
-    data: dict, current_node_id: int, current: str
-) -> tuple[int, str]:
-    selected_node_id = data.get("selected_node_id")
+def _payload_str(data: dict[str, object], key: str) -> str | None:
+    value = data.get(key)
+    return value if isinstance(value, str) else None
+
+
+def _payload_int(data: dict[str, object], key: str) -> int | None:
+    value = data.get(key)
+    if isinstance(value, bool) or not isinstance(value, (int, str)):
+        return None
     try:
-        selected_node_id = int(selected_node_id)
-    except TypeError, ValueError:
+        return int(value)
+    except ValueError:
+        return None
+
+
+def _resolve_selected_subnode(
+    data: dict[str, object], current_node_id: int, current: str
+) -> tuple[int, str]:
+    selected_node_id = _payload_int(data, "selected_node_id")
+    if selected_node_id is None:
         return current_node_id, current
 
     if selected_node_id == 1:
@@ -98,7 +117,7 @@ def _resolve_selected_subnode(
 
 async def _resolve_active_session(
     user_id: str,
-    session_state: dict | None = None,
+    session_state: dict[str, object] | None = None,
     create: bool = False,
 ) -> ChatSession | None:
     session_id = get_active_session_id(user_id)
@@ -142,7 +161,7 @@ def _fallback_session_title(user_msg: str) -> str:
 
 def _sanitize_session_title(raw_title: object) -> str | None:
     if isinstance(raw_title, list):
-        raw_title = " ".join(str(item) for item in raw_title)
+        raw_title = " ".join(str(item) for item in cast(list[object], raw_title))
 
     title = " ".join(str(raw_title).split()).strip(" \"'")
     if title.lower().startswith("title:"):
@@ -184,7 +203,7 @@ async def _emit_title_updated(
     title: str,
     previous_name: str | None = None,
 ) -> None:
-    payload: dict[str, object] = {"session_id": str(session_id), "name": title}
+    payload: dict[str, JsonValue] = {"session_id": str(session_id), "name": title}
     if previous_name is not None:
         payload["previous_name"] = previous_name
     await emit_to_user(user_id, "session_title_updated", payload)
@@ -328,13 +347,13 @@ def _purge_expired_title_candidates() -> None:
 def _schedule_session_title(
     user_id: str, session_id: UUID, user_msg: str, ai_response: str
 ) -> None:
-    asyncio.create_task(
+    _ = asyncio.create_task(
         _update_session_title(user_id, session_id, user_msg, ai_response)
     )
 
 
 def _schedule_dynamic_title(user_id: str, session_id: UUID) -> None:
-    asyncio.create_task(_update_session_title_dynamic(user_id, session_id))
+    _ = asyncio.create_task(_update_session_title_dynamic(user_id, session_id))
 
 
 async def _maybe_generate_title(
@@ -377,7 +396,7 @@ async def _store_chat_message(
     session_role = "ai" if role == "ai" else "user"
     redis_role = "assistant" if session_role == "ai" else "user"
 
-    await postgres_store.add_message(user_id, session_id, session_role, content)
+    _ = await postgres_store.add_message(user_id, session_id, session_role, content)
     await redis_store.store_message(
         str(session_id),
         ChatMessage(role=redis_role, message=content),
@@ -386,44 +405,49 @@ async def _store_chat_message(
 
 
 @sio.event
-async def connect(sid, environ, auth):
+async def connect(
+    sid: str,
+    environ: dict[str, object],
+    _auth: dict[str, object] | None,
+) -> None:
     """
     Called when a client initiates a Socket.IO connection.
     Loads user from ASGI session (already decoded by SessionMiddleware).
     """
-    scope = environ.get("asgi.scope") or {}
-    session = scope.get("session") or {}
+    scope = cast(dict[str, object], environ.get("asgi.scope") or {})
+    session = cast(dict[str, object], scope.get("session") or {})
     user = session.get("user")
 
     if not user:
         print("❌ Rejecting socket: no user in session")
         raise ConnectionRefusedError("unauthorized")
 
-    user_id = user["sub"]
+    user_id = cast(AuthentikUser, user)["sub"]
     bind_user(user_id, sid)
     user_title_settings[user_id] = bool(session.get("dynamic_title", True))
-    await _resolve_active_session(user_id, session, create=False)
+    _ = await _resolve_active_session(user_id, session, create=False)
     # Preserve graph focus across reconnects and additional tabs. The client also
     # sends its current selection with every message, which remains authoritative.
-    user_graph_contexts.setdefault(user_id, _default_user_graph_context())
-    start_session(user_id, sid)
+    _ = user_graph_contexts.setdefault(user_id, default_user_graph_context())
+    _ = start_session(user_id, sid)
     print(f"✓ Socket connected: {sid} user={user_id}")
 
 
 @sio.event
-async def disconnect(sid, reason=None):
+async def disconnect(sid: str, _reason: str | None = None) -> None:
     user_id = unbind_sid(sid)
     end_session(user_id, sid)
     print(f"⚠ Socket disconnected sid={sid} user={user_id}")
 
 
 @sio.event
-async def send_message(sid, data):
+async def send_message(sid: str, data: dict[str, object]) -> None:
     user_id = sid_connections.get(sid)
     if not user_id:
         return
 
-    user_msg = (data.get("message") or "").strip()
+    raw_message = _payload_str(data, "message")
+    user_msg = raw_message.strip() if raw_message else ""
     if not user_msg:
         return
 
@@ -453,7 +477,7 @@ async def send_message(sid, data):
             trace_name="chat_turn",
         ),
     ):
-        root_span.update(input={"message": user_msg})
+        _ = root_span.update(input={"message": user_msg})
 
         limit = int(config.get("chat_history_limit", 0))
         history_items = await postgres_store.list_messages(
@@ -481,13 +505,16 @@ async def send_message(sid, data):
             "selected_node_id": selected_node_id,
             "selected_subnode": selected_subnode,
         }
-        root_span.update(input=trace_input)
+        _ = root_span.update(input=trace_input)
 
         full_response = ""
 
         if dialogue_state_asked or selected_subnode != "root":
             try:
-                if user_msg.lower() == "yes":
+                prior_question = ctx.get("latest_question") or ctx.get(
+                    "previous_question"
+                )
+                if prior_question and user_msg.lower() == "yes":
                     # Use prefetched if available
                     if prefetched:
                         full_response = prefetched
@@ -515,17 +542,15 @@ async def send_message(sid, data):
                             prefetched,
                             selected_subnode,
                         )
-                        root_span.update(output={"response": full_response})
+                        _ = root_span.update(output={"response": full_response})
                         langfuse.flush()
                         return
 
-                    question = ctx.get("latest_question") or ctx.get(
-                        "previous_question"
-                    )
+                    question = prior_question
                 else:
                     ctx["latest_question"] = user_msg
                     ctx["prefetched"] = {}
-                    question = ctx["latest_question"]
+                    question = user_msg
 
                 await fetch_subnode_stream(
                     user_id,
@@ -555,7 +580,7 @@ async def send_message(sid, data):
                     full_response,
                     selected_subnode,
                 )
-                root_span.update(output={"response": full_response})
+                _ = root_span.update(output={"response": full_response})
                 langfuse.flush()
                 return
 
@@ -602,7 +627,7 @@ async def send_message(sid, data):
         )
         ctx.setdefault("prefetched", {})["root"] = full_response
 
-        root_span.update(output={"response": full_response})
+        _ = root_span.update(output={"response": full_response})
 
         await push_chat_message_stream(user_id, "done", full_response, "root")
 
@@ -610,12 +635,14 @@ async def send_message(sid, data):
 
 
 @sio.event
-async def select_node(sid, data):
+async def select_node(sid: str, data: dict[str, object]) -> None:
     user_id = sid_connections.get(sid)
     if not user_id:
         return
 
-    node_id = int(data.get("node_id", 0))
+    node_id = _payload_int(data, "node_id")
+    if node_id is None:
+        return
     ctx = user_graph_contexts[user_id]
     question = ctx.get("latest_question")
 
@@ -679,12 +706,14 @@ async def _resolve_title_candidate(
 
 
 @sio.event
-async def session_title_accept(sid, data):
+async def session_title_accept(sid: str, data: dict[str, object]) -> None:
     user_id = sid_connections.get(sid)
     if not user_id:
         return
 
-    candidate_id = data.get("candidate_id") or ""
+    candidate_id = _payload_str(data, "candidate_id")
+    if not candidate_id:
+        return
     candidate = await _resolve_title_candidate(user_id, candidate_id)
     if candidate is None:
         return
@@ -703,12 +732,14 @@ async def session_title_accept(sid, data):
 
 
 @sio.event
-async def session_title_reject(sid, data):
+async def session_title_reject(sid: str, data: dict[str, object]) -> None:
     user_id = sid_connections.get(sid)
     if not user_id:
         return
 
-    candidate_id = data.get("candidate_id") or ""
+    candidate_id = _payload_str(data, "candidate_id")
+    if not candidate_id:
+        return
     candidate = await _resolve_title_candidate(user_id, candidate_id)
     if candidate is None:
         return
@@ -717,14 +748,17 @@ async def session_title_reject(sid, data):
 
 
 @sio.event
-async def session_title_revert(sid, data):
+async def session_title_revert(sid: str, data: dict[str, object]) -> None:
     user_id = sid_connections.get(sid)
     if not user_id:
         return
 
     session_id = parse_session_id(data.get("session_id"))
-    name = (data.get("name") or "").strip()
-    if session_id is None or not name:
+    raw_name = _payload_str(data, "name")
+    if session_id is None or raw_name is None:
+        return
+    name = raw_name.strip()
+    if not name:
         return
 
     try:
