@@ -15,6 +15,7 @@ import { getChatSessionDetails, setActiveChatSession } from "../../../data/api";
 import Messages from "./Messages";
 import InputArea from "./ChatInput";
 import { CircleQuestionMark, RotateCw } from "lucide-react";
+import { addMessage } from "@/lib/utils";
 
 function mapRestoredMessages(sessionMessages) {
   const restoredMessages = sessionMessages.map((message, index) => ({
@@ -137,9 +138,17 @@ export default function Chat({
                 : "text-primary! hover:text-primary-dark! bg-white! hover:bg-gray-200!"
             }`}
             aria-pressed={isHelpModeActive}
-            onClick={() => setIsHelpModeActive(!isHelpModeActive)}>
+            onClick={() => {
+              setIsHelpModeActive(!isHelpModeActive);
+              if (!isHelpModeActive) {
+                //TODO make message dissapear when help mode is off
+                addMessage(
+                  "Welcome to the help mode, ask your questions in the chat to learn about our platform or start a tour from our frequently asked questions:"
+                );
+              }
+            }}>
             <CircleQuestionMark className="size-4" />
-            <p>How it works</p>
+            <p>{isHelpModeActive ? "Exit help mode" : "How it works"}</p>
           </button>
         </div>
         <InputArea
