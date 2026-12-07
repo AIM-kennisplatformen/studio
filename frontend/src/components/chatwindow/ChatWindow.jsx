@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
-import { useAtom } from "jotai";
-import { helpMode } from "@/lib/atoms";
+import { useAtom, useSetAtom } from "jotai";
+import { helpModeAtom, helpModeMessagesAtom } from "@/lib/atoms";
 import Chat from "./chat/Chat";
 import UserMenu from "./UserMenu";
 import ChatSessionOverview from "./ChatSessionOverview";
@@ -14,7 +14,8 @@ export default function ChatWindow() {
   const [currentChat, setCurrentChat] = useState(null);
   const [chatActive, setChatActive] = useState(true);
   const [pendingMessage, setPendingMessage] = useState(null);
-  const [isHelpModeActive, setIsHelpModeActive] = useAtom(helpMode);
+  const [isHelpModeActive, setIsHelpModeActive] = useAtom(helpModeAtom);
+  const setHelpModeMessages = useSetAtom(helpModeMessagesAtom);
 
   // Opening the chat overview turns help mode off
   useEffect(() => {
@@ -25,6 +26,11 @@ export default function ChatWindow() {
   useEffect(() => {
     document.documentElement.classList.toggle("help-mode", isHelpModeActive);
   }, [isHelpModeActive]);
+
+  // Help mode messages only live as long as help mode is active
+  useEffect(() => {
+    if (!isHelpModeActive) setHelpModeMessages([]);
+  }, [isHelpModeActive, setHelpModeMessages]);
 
   const handleTitleUpdate = useCallback((sessionId, name) => {
     setCurrentChat((prev) =>

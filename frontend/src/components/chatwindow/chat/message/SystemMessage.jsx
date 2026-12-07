@@ -1,4 +1,4 @@
-import { CircleCheck, MonitorCog, PenLine } from "lucide-react";
+import { CircleCheck, MonitorCog, PenLine, Play } from "lucide-react";
 import { Response } from "@/components/shadcn-io/ai/response";
 import { cn } from "@/lib/utils";
 
@@ -8,6 +8,7 @@ export default function SystemMessage({
   previousName,
   onButtonClick,
   type,
+  options,
 }) {
   switch (type) {
     case "adaptiveTitleMessage":
@@ -106,7 +107,7 @@ export default function SystemMessage({
           </span>
           <div
             className={
-              "border-primary/20 bg-primary/10 flex w-full items-center gap-2.5 rounded-xl border px-3.5 py-2.5"
+              "border-primary/20 bg-primary/10 flex w-full flex-col items-start gap-2.5 rounded-xl border px-3.5 py-2.5"
             }>
             <Response
               className={
@@ -114,6 +115,24 @@ export default function SystemMessage({
               }>
               {value}
             </Response>
+            {options?.length > 0 && (
+              <div className="flex w-full flex-wrap py-2 pe-5">
+                <ul className="w-full list-outside list-disc pl-4">
+                  {options.map(({ label, action }) => (
+                    <li
+                      key={label}
+                      className="text-primary-dark mb-2 text-sm font-semibold">
+                      <div className="flex flex-row items-center justify-between">
+                        {label}
+                        <button className="py-2!" onClick={action}>
+                          <Play className="size-2 fill-white" />
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         </div>
       );

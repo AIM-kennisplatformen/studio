@@ -9,13 +9,15 @@ import {
   textStatusAtom,
   lastDoneMessageKeyAtom,
   selectedNodeAtom,
-  helpMode,
+  helpModeAtom,
+  helpModeMessagesAtom,
 } from "../../../lib/atoms";
 import { getChatSessionDetails, setActiveChatSession } from "../../../data/api";
 import Messages from "./Messages";
 import InputArea from "./ChatInput";
 import { CircleQuestionMark, RotateCw } from "lucide-react";
-import { addMessage } from "@/lib/utils";
+import { addMessage, TOUR_IDS } from "@/lib/utils";
+import { startTour } from "@/data/user-tours/tourHandler";
 
 function mapRestoredMessages(sessionMessages) {
   const restoredMessages = sessionMessages.map((message, index) => ({
@@ -50,7 +52,7 @@ export default function Chat({
   const focusNodeLabel = selectedNode?.data
     ? selectedNode?.data.label
     : "No nodes available";
-  const [isHelpModeActive, setIsHelpModeActive] = useAtom(helpMode);
+  const [isHelpModeActive, setIsHelpModeActive] = useAtom(helpModeAtom);
 
   useEffect(() => {
     let isCurrent = true;
@@ -141,10 +143,27 @@ export default function Chat({
             onClick={() => {
               setIsHelpModeActive(!isHelpModeActive);
               if (!isHelpModeActive) {
-                //TODO make message dissapear when help mode is off
-                addMessage(
-                  "Welcome to the help mode, ask your questions in the chat to learn about our platform or start a tour from our frequently asked questions:"
-                );
+                addMessage({
+                  message:
+                    "Welcome to the help mode, ask your questions in the chat to learn about our platform or start a tour from our frequently asked questions:",
+                  targetAtom: helpModeMessagesAtom,
+                  // TODO: replace with the real FAQ tours
+                  options: [
+                    {
+                      label: "Start tour about naviagtion",
+                      action: () => {
+                        startTour({ tour_id: TOUR_IDS.NAVIGATION }, null);
+                      },
+                    },
+                    {
+                      label: "Start tour about prompting",
+                      action: () => {
+                        startTour({ tour_id: TOUR_IDS.PROMPTING }, null);
+                      },
+                    },
+                    { label: "Start tour about y", action: () => {} },
+                  ],
+                });
               }
             }}>
             <CircleQuestionMark className="size-4" />

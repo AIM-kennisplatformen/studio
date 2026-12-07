@@ -12,6 +12,7 @@ import {
 
 import { logEvent } from "../../../data/api";
 import {
+  helpModeMessagesAtom,
   lastDoneMessageKeyAtom,
   messagesAtom,
   revertTitleEmitAtom,
@@ -32,6 +33,7 @@ export default function Messages({
   showSystemMessages,
 }) {
   const messages = useAtomValue(messagesAtom);
+  const helpMessages = useAtomValue(helpModeMessagesAtom);
   const setMessages = useSetAtom(messagesAtom);
   const status = useAtomValue(textStatusAtom);
   const lastDoneKey = useAtomValue(lastDoneMessageKeyAtom);
@@ -76,7 +78,14 @@ export default function Messages({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, lastDoneKey, messages]);
 
-  const reversedMessages = [...messages].reverse();
+  // Help mode messages are cleared when help mode ends, and are always the
+  // newest, so they are shown after the regular messages.
+  const reversedMessages = [
+    ...[...messages].reverse(),
+    ...[...helpMessages]
+      .reverse()
+      .map((m) => ({ ...m, key: `help-${m.key}` })),
+  ];
   const lastDoneIndex = reversedMessages.findIndex(
     ({ key }) => key === lastDoneKey
   );
@@ -105,6 +114,7 @@ export default function Messages({
               sessionId,
               reverted,
               action,
+              options,
             }) => {
               switch (name) {
                 case MESSAGE_TYPES.SYSTEM_PROMPT:
@@ -131,7 +141,7 @@ export default function Messages({
                       className="flex flex-row"
                       key={key}
                       data-tour="selection-message">
-                      <SystemMessage value={value} />
+                      <SystemMessage value={value} options={options} />
                     </div>
                   );
                 case MESSAGE_TYPES.REPLAY_TOUR:
