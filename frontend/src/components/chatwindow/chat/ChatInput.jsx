@@ -14,7 +14,7 @@ import {
   setActiveChatSession,
 } from "../../../data/api";
 import {
-  helpMode,
+  helpModeAtom,
   messagesAtom,
   previousTourIdAtom,
   textAtom,
@@ -39,7 +39,7 @@ export default function ChatInput({
   const setMessages = useSetAtom(messagesAtom);
   const [previousTourId, setPreviousTourId] = useAtom(previousTourIdAtom);
 
-  const [isHelpModeActive] = useAtom(helpMode);
+  const [isHelpModeActive] = useAtom(helpModeAtom);
 
   const { send } = useChatWebSocket(setStatus, onTitleUpdate);
 
@@ -114,11 +114,11 @@ export default function ChatInput({
       if (startTour(selection, text)) {
         setText("");
         setPreviousTourId(selection.tour_id);
-        addMessage(
-          `You started the ${previousTourId} tour`,
-          MESSAGE_TYPES.REPLAY_TOUR,
-          () => startTour(selection, null)
-        );
+        addMessage({
+          message: `You started the ${previousTourId} tour`,
+          type: MESSAGE_TYPES.REPLAY_TOUR,
+          action: () => startTour(selection, null),
+        });
       }
       return;
     } else {

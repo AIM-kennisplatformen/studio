@@ -28,15 +28,33 @@ export function cn(...inputs) {
   return twMerge(clsx(inputs));
 }
 
-// Only adds the message to the in-memory messages list
-export function addMessage(value, name = MESSAGE_TYPES.TOUR, action) {
-  if (!Object.values(MESSAGE_TYPES).includes(name)) {
-    console.warn(`addMessage: unknown message type "${name}"`);
+/**
+ * Only adds the message to the in-memory messages list.
+ *
+ * @param {object} params
+ * @param {string} params.message - Text shown in the message.
+ * @param {string} [params.type] - One of MESSAGE_TYPES.
+ * @param {Function} [params.action] - Click handler of the message itself (e.g. replay tour).
+ * @param {object} [params.targetAtom] - Pass helpModeMessagesAtom for messages that should
+ *   only live while help mode is active.
+ * @param {{label: string, action: Function}[]} [params.options] - Clickable options shown
+ *   under the message, e.g.
+ *   [{ label: "Start tour about x", action: () => startTourA() }]
+ */
+export function addMessage({
+  message,
+  type = MESSAGE_TYPES.TOUR,
+  action,
+  targetAtom = messagesAtom,
+  options,
+}) {
+  if (!Object.values(MESSAGE_TYPES).includes(type)) {
+    console.warn(`addMessage: unknown message type "${type}"`);
     return;
   }
 
-  getDefaultStore().set(messagesAtom, (prev) => [
-    { key: (prev[0]?.key || 0) + 1, name, value, action },
+  getDefaultStore().set(targetAtom, (prev) => [
+    { key: (prev[0]?.key || 0) + 1, name: type, value: message, action, options },
     ...prev,
   ]);
 }
