@@ -1,13 +1,22 @@
-from fastapi import Depends, APIRouter, Request
-from src.endpoints.auth import get_current_user
+from typing import cast
+
+from fastapi import APIRouter, FastAPI, Request
+
+from src.endpoints.auth import CurrentUser
+from src.models.assets import AssetsError, AssetsSuccess
+from src.utility.graph_data_loader import KnowledgeGraphData
 
 
-asset_router = APIRouter()
+asset_router: APIRouter = APIRouter()
 
 
-@asset_router.get("/")
-async def root(request: Request, user=Depends(get_current_user)):
-    kg_data = request.app.state.kg_data
+@asset_router.get("/", response_model=None)
+async def root(
+    request: Request,
+    user: CurrentUser,
+) -> AssetsSuccess | AssetsError:
+    app = cast(FastAPI, request.app)
+    kg_data = cast(KnowledgeGraphData | None, app.state.kg_data)
     if kg_data is None:
         return {
             "status": "error",
