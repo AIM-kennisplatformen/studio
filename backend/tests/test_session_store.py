@@ -51,7 +51,7 @@ class _FakeConnection:
         created_at: datetime,
     ) -> _MessageRow:
         normalized = " ".join(query.lower().split())
-        if normalized.startswith("insert into session_messages"):
+        if not normalized.startswith("insert into session_messages"):
             raise AssertionError(f"Unexpected fetchrow query: {query}")
         row: _MessageRow = {
             "message_id": message_id,
