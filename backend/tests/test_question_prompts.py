@@ -1,7 +1,7 @@
 from src.config import root_question_prompt, subnode_question_prompt
 
 
-def test_question_prompts_require_citations_for_only_used_sources():
+def test_question_prompts_require_citations_for_only_used_sources() -> None:
     prompts = [
         root_question_prompt("What does the evidence show?"),
         subnode_question_prompt("What does the evidence show?", "Target groups"),
@@ -20,7 +20,7 @@ def test_question_prompts_require_citations_for_only_used_sources():
         assert "Never show `pdf_hash` values or relevance scores" in prompt
 
 
-def test_root_question_prompt_does_not_exclude_unclassified_documents():
+def test_root_question_prompt_does_not_exclude_unclassified_documents() -> None:
     prompt = root_question_prompt("What does the evidence show?")
 
     assert "omit `user_personas`" in prompt
@@ -28,7 +28,7 @@ def test_root_question_prompt_does_not_exclude_unclassified_documents():
     assert "literature_kinds=[" not in prompt
 
 
-def test_subnode_question_prompt_maps_focus_to_user_persona():
+def test_subnode_question_prompt_maps_focus_to_user_persona() -> None:
     prompt = subnode_question_prompt("What does the evidence show?", "Target groups")
 
     assert "user_personas=['target_groups']" in prompt
@@ -36,7 +36,7 @@ def test_subnode_question_prompt_maps_focus_to_user_persona():
     assert "literature_kinds=[" not in prompt
 
 
-def test_question_text_adds_literature_kind_to_required_selected_persona():
+def test_question_text_adds_literature_kind_to_required_selected_persona() -> None:
     prompt = subnode_question_prompt(
         "What does scientific literature say about energy poverty?",
         "Strategic overview",
@@ -46,7 +46,7 @@ def test_question_text_adds_literature_kind_to_required_selected_persona():
     assert "literature_kinds=['scientific_literature']" in prompt
 
 
-def test_child_node_requires_parent_persona_and_literature_kind():
+def test_child_node_requires_parent_persona_and_literature_kind() -> None:
     prompt = subnode_question_prompt(
         "What does the evidence say?",
         "Strategic overview / Scientific literature",
