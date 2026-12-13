@@ -705,7 +705,9 @@ async def _resolve_title_candidate(
     return candidate
 
 
-@sio.event
+@sio.event(
+    namespace="/"
+)  # Stub workaround: bare @sio.event is typed as None; "/" selects the typed overload.
 async def session_title_accept(sid: str, data: dict[str, object]) -> None:
     user_id = sid_connections.get(sid)
     if not user_id:
@@ -731,7 +733,7 @@ async def session_title_accept(sid: str, data: dict[str, object]) -> None:
         logger.warning(f"Failed to apply accepted session title: {exc}")
 
 
-@sio.event
+@sio.event(namespace="/")
 async def session_title_reject(sid: str, data: dict[str, object]) -> None:
     user_id = sid_connections.get(sid)
     if not user_id:
@@ -747,7 +749,7 @@ async def session_title_reject(sid: str, data: dict[str, object]) -> None:
     _ = _pending_title_candidates.pop(candidate_id, None)
 
 
-@sio.event
+@sio.event(namespace="/")
 async def session_title_revert(sid: str, data: dict[str, object]) -> None:
     user_id = sid_connections.get(sid)
     if not user_id:
