@@ -124,7 +124,7 @@ class _FakePool:
             if session and session["user_id"] == user_id:
                 row = {**session}
                 _ = row.setdefault("message_count", 0)
-                _ = row.setdefault("title_type", "static")
+                _ = row.setdefault("title_type", "dynamic")
                 _ = row.setdefault("title_overwritten", False)
                 _ = row.setdefault("last_title_message_count", 0)
                 return row
@@ -138,7 +138,7 @@ class _FakePool:
             session["name"] = name
             row = {**session}
             _ = row.setdefault("message_count", 0)
-            _ = row.setdefault("title_type", "static")
+            _ = row.setdefault("title_type", "dynamic")
             _ = row.setdefault("title_overwritten", False)
             _ = row.setdefault("last_title_message_count", 0)
             return row

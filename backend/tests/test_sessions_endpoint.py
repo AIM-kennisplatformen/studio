@@ -19,7 +19,7 @@ class _FakeSessionStore:
             name="Energy Poverty Actions",
             updated_at=datetime.now(UTC),
             message_count=2,
-            title_type="static",
+            title_type="dynamic",
             title_overwritten=False,
             last_title_message_count=0,
         )
@@ -29,7 +29,7 @@ class _FakeSessionStore:
             name="Foreign",
             updated_at=datetime.now(UTC),
             message_count=0,
-            title_type="static",
+            title_type="dynamic",
             title_overwritten=False,
             last_title_message_count=0,
         )
