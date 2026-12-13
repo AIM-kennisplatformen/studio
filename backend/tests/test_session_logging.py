@@ -1,7 +1,7 @@
 from src.utility.log_util import active_trace_ids, end_session, start_session
 
 
-def test_session_logging_uses_current_langfuse_api():
+def test_session_logging_uses_current_langfuse_api() -> None:
     sid = "test-session"
 
     try:
@@ -11,4 +11,4 @@ def test_session_logging_uses_current_langfuse_api():
         end_session("test-user", sid)
         assert sid not in active_trace_ids
     finally:
-        active_trace_ids.pop(sid, None)
+        _ = active_trace_ids.pop(sid, None)
