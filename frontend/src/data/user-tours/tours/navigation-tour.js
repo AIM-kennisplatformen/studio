@@ -102,9 +102,9 @@ function graphAnchor() {
   });
 }
 
-function addTourMessage(name, value) {
+function addTourMessage(name, value, helpMode = false) {
   store.set(messagesAtom, (prev) => [
-    { key: (prev[0]?.key || 0) + 1, name, value },
+    { key: (prev[0]?.key || 0) + 1, name, value, helpMode },
     ...prev,
   ]);
 }
@@ -268,7 +268,8 @@ export function startTour(question = TOUR_QUESTION) {
   if (activeTour) return;
 
   const initialNodeId = store.get(selectedNodeAtom)?.id;
-  if (question) addTourMessage("user", question);
+  // A question is only passed in when it was asked in support mode
+  if (question) addTourMessage("user", question, true);
 
   activeTour = driver({
     steps: buildSteps(),

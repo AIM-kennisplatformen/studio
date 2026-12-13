@@ -13,7 +13,8 @@ let activeTour = null;
 
 function addUserMessage(value) {
   store.set(messagesAtom, (prev) => [
-    { key: (prev[0]?.key || 0) + 1, name: "user", value },
+    // A question is only passed in when it was asked in support mode
+    { key: (prev[0]?.key || 0) + 1, name: "user", value, helpMode: true },
     ...prev,
   ]);
 }

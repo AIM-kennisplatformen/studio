@@ -22,11 +22,6 @@ export default function ChatWindow() {
     if (!chatActive) setIsHelpModeActive(false);
   }, [chatActive, setIsHelpModeActive]);
 
-  // Swaps the primary theme colors app-wide, see .help-mode in index.css
-  useEffect(() => {
-    document.documentElement.classList.toggle("help-mode", isHelpModeActive);
-  }, [isHelpModeActive]);
-
   // Help mode messages only live as long as help mode is active
   useEffect(() => {
     if (!isHelpModeActive) setHelpModeMessages([]);

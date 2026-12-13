@@ -9,6 +9,9 @@ export const MESSAGE_TYPES = Object.freeze({
   TOUR: "tour_message",
   SESSION_TITLE: "session_title_updated",
   REPLAY_TOUR: "replay_tour",
+  // Support mode answer that is not part of a tour. Not TOUR, because the
+  // navigation tour removes all TOUR messages when it ends.
+  SUPPORT_REPLY: "support_reply",
 });
 
 export const TOUR_IDS = Object.freeze({

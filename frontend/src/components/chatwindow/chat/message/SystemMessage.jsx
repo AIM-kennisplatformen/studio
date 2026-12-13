@@ -74,7 +74,7 @@ export default function SystemMessage({
 
     case "replayTourMessage":
       return (
-        <div className="flex w-full flex-col items-start gap-1 pr-[5%]">
+        <div className="chat-theme flex w-full flex-col items-start gap-1 pr-[5%]">
           <span className="text-muted-foreground flex items-center gap-1.5 text-[10px] font-semibold tracking-wider uppercase">
             <MonitorCog className="h-3 w-3" /> System Message
           </span>

@@ -15,13 +15,21 @@ import {
 } from "../../../data/api";
 import {
   helpModeAtom,
+  helpModeMessagesAtom,
   messagesAtom,
   previousTourIdAtom,
   textAtom,
   textStatusAtom,
 } from "../../../lib/atoms.js";
 import { startTour } from "@/data/user-tours/tourHandler";
-import { addMessage, MESSAGE_TYPES, RESPONSE_STATUS } from "@/lib/utils";
+import {
+  addMessage,
+  MESSAGE_TYPES,
+  RESPONSE_STATUS,
+  TOUR_IDS,
+} from "@/lib/utils";
+import { BotMessageSquare, CircleQuestionMark } from "lucide-react";
+import Toggle from "@/components/Toggle";
 
 export default function ChatInput({
   // setShowFeedback,
@@ -39,7 +47,7 @@ export default function ChatInput({
   const setMessages = useSetAtom(messagesAtom);
   const [previousTourId, setPreviousTourId] = useAtom(previousTourIdAtom);
 
-  const [isHelpModeActive] = useAtom(helpModeAtom);
+  const [isHelpModeActive, setIsHelpModeActive] = useAtom(helpModeAtom);
 
   const { send } = useChatWebSocket(setStatus, onTitleUpdate);
 
@@ -102,6 +110,29 @@ export default function ChatInput({
     return response.json(); // { tour_id, probability, distribution, coverage }
   }
 
+  const toggleHelpMode = (active) => {
+    setIsHelpModeActive(active);
+    if (!active) return;
+
+    addMessage({
+      message:
+        "Welcome to the help mode, ask your questions in the chat to learn about our platform or start a tour from our frequently asked questions:",
+      targetAtom: helpModeMessagesAtom,
+      // TODO: replace with the real FAQ tours
+      options: [
+        {
+          label: "Start tour about navigation",
+          action: () => startTour({ tour_id: TOUR_IDS.NAVIGATION }, null),
+        },
+        {
+          label: "Start tour about prompting",
+          action: () => startTour({ tour_id: TOUR_IDS.PROMPTING }, null),
+        },
+        { label: "Start tour about y", action: () => {} },
+      ],
+    });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!text || status !== RESPONSE_STATUS.READY) return;
@@ -115,10 +146,26 @@ export default function ChatInput({
         setText("");
         setPreviousTourId(selection.tour_id);
         addMessage({
-          message: `You started the ${previousTourId} tour`,
+          message: `You started the ${selection.tour_id} tour`,
           type: MESSAGE_TYPES.REPLAY_TOUR,
           action: () => startTour(selection, null),
         });
+      } else if (selection?.tour_id === null) {
+        // No tour matches: still show the question, followed by a reply
+        setMessages((prev) => [
+          {
+            key: (prev[0]?.key || 0) + 1,
+            name: "user",
+            value: text,
+            helpMode: true,
+          },
+          ...prev,
+        ]);
+        addMessage({
+          message: "I couldn't find a tour for that.",
+          type: MESSAGE_TYPES.SUPPORT_REPLY,
+        });
+        setText("");
       }
       return;
     } else {
@@ -128,14 +175,21 @@ export default function ChatInput({
 
   return (
     <div className="w-full p-4" data-tour="chat-input">
-      <PromptInput onSubmit={handleSubmit} className="flex items-center">
+      <PromptInput onSubmit={handleSubmit} className="flex flex-col divide-y-0">
         <PromptInputTextarea
           onChange={(e) => setText(e.target.value)}
           value={text}
           placeholder="Type your message..."
-          className="flex-1"
         />
-        <PromptInputToolbar className="ml-2">
+        {/* .help-mode turns the switch and send button blue, see index.css */}
+        <PromptInputToolbar
+          className={`chat-theme px-2 pb-2 ${isHelpModeActive ? "help-mode" : ""}`}>
+          <Toggle
+            checked={isHelpModeActive}
+            onChange={toggleHelpMode}
+            onContent={<CircleQuestionMark className="size-4" />}
+            offContent={<BotMessageSquare className="size-4" />}
+          />
           <PromptInputSubmit
             disabled={!text || status !== RESPONSE_STATUS.READY}
             status={

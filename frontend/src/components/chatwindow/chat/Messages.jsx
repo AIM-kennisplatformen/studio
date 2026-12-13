@@ -12,6 +12,7 @@ import {
 
 import { logEvent } from "../../../data/api";
 import {
+  helpModeAtom,
   helpModeMessagesAtom,
   lastDoneMessageKeyAtom,
   messagesAtom,
@@ -34,6 +35,7 @@ export default function Messages({
 }) {
   const messages = useAtomValue(messagesAtom);
   const helpMessages = useAtomValue(helpModeMessagesAtom);
+  const isHelpModeActive = useAtomValue(helpModeAtom);
   const setMessages = useSetAtom(messagesAtom);
   const status = useAtomValue(textStatusAtom);
   const lastDoneKey = useAtomValue(lastDoneMessageKeyAtom);
@@ -115,6 +117,7 @@ export default function Messages({
               reverted,
               action,
               options,
+              helpMode,
             }) => {
               switch (name) {
                 case MESSAGE_TYPES.SYSTEM_PROMPT:
@@ -138,7 +141,7 @@ export default function Messages({
                 case MESSAGE_TYPES.TOUR:
                   return (
                     <div
-                      className="flex flex-row"
+                      className="help-mode flex flex-row"
                       key={key}
                       data-tour="selection-message">
                       <SystemMessage value={value} options={options} />
@@ -146,12 +149,18 @@ export default function Messages({
                   );
                 case MESSAGE_TYPES.REPLAY_TOUR:
                   return (
-                    <div className="flex flex-row" key={key}>
+                    <div className="help-mode flex flex-row" key={key}>
                       <SystemMessage
                         type={"replayTourMessage"}
                         value={value}
                         onButtonClick={action}
                       />
+                    </div>
+                  );
+                case MESSAGE_TYPES.SUPPORT_REPLY:
+                  return (
+                    <div className="help-mode flex flex-row" key={key}>
+                      <SystemMessage value={value} />
                     </div>
                   );
                 case MESSAGE_TYPES.SESSION_TITLE:
@@ -171,11 +180,16 @@ export default function Messages({
                   );
               }
 
-              return <UserMessage key={key} value={value} />;
+              return (
+                // Questions asked in support mode stay blue
+                <div key={key} className={helpMode ? "help-mode" : undefined}>
+                  <UserMessage value={value} />
+                </div>
+              );
             }
           )}
         {status === RESPONSE_STATUS.THINKING && (
-          <div>
+          <div className={isHelpModeActive ? "help-mode" : ""}>
             <Reasoning isStreaming={status === RESPONSE_STATUS.THINKING}>
               <ReasoningTrigger className="text-primary! cursor-text! bg-transparent!">
                 🧠 Thinking...
