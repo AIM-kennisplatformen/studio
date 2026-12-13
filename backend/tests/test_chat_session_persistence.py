@@ -2,24 +2,25 @@ import asyncio
 import time
 from datetime import UTC, datetime
 from typing import Literal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from src.endpoints import chat as chat_module
+from src.models.chat_message import ChatMessage
 from src.models.session import Session, SessionMessage, TitleCandidate
 from src.utility.session_store import active_session_ids
 
 
 class _FakeSessionStore:
-    def __init__(self):
-        self.sessions = []
-        self.messages = []
+    def __init__(self) -> None:
+        self.sessions: list[Session] = []
+        self.messages: list[tuple[UUID, SessionMessage]] = []
 
     async def create_session(
         self,
-        user_id,
-        name="New session",
-        title_type: Literal["static", "dynamic"] = "static",
-    ):
+        user_id: str,
+        name: str = "New session",
+        title_type: Literal["static", "dynamic"] = "dynamic",
+    ) -> Session:
         session = Session(
             session_id=uuid4(),
             user_id=user_id,
@@ -33,7 +34,7 @@ class _FakeSessionStore:
         self.sessions.append(session)
         return session
 
-    async def get_session(self, user_id, session_id):
+    async def get_session(self, user_id: str, session_id: UUID) -> Session | None:
         return next(
             (
                 session
@@ -43,11 +44,13 @@ class _FakeSessionStore:
             None,
         )
 
-    async def get_latest_session(self, user_id):
+    async def get_latest_session(self, user_id: str) -> Session | None:
         sessions = [session for session in self.sessions if session.user_id == user_id]
         return max(sessions, key=lambda session: session.updated_at, default=None)
 
-    async def add_message(self, user_id, session_id, role, content):
+    async def add_message(
+        self, user_id: str, session_id: UUID, role: Literal["ai", "user"], content: str
+    ) -> SessionMessage:
         if await self.get_session(user_id, session_id) is None:
             raise ValueError("Session not found")
 
@@ -61,28 +64,45 @@ class _FakeSessionStore:
         self.messages.append((session_id, message))
         return message
 
-    async def increment_message_count(self, user_id, session_id):
+    async def increment_message_count(self, user_id: str, session_id: UUID) -> None:
         session = await self.get_session(user_id, session_id)
         if session:
             session.message_count += 1
 
-    async def update_session_name(self, user_id, session_id, name, current_name=None):
+    async def update_session_name(
+        self, user_id: str, session_id: UUID, name: str, current_name: str | None = None
+    ) -> Session | None:
         session = await self.get_session(user_id, session_id)
         if session and (current_name is None or session.name == current_name):
             session.name = name
             return session
         return session if session else None
 
-    async def update_session_meta(self, user_id, session_id, **kwargs):
+    async def update_session_meta(
+        self,
+        user_id: str,
+        session_id: UUID,
+        name: str | None = None,
+        title_type: Literal["static", "dynamic"] | None = None,
+        title_overwritten: bool | None = None,
+        last_title_message_count: int | None = None,
+    ) -> Session | None:
         session = await self.get_session(user_id, session_id)
         if not session:
             return None
-        for key, value in kwargs.items():
-            if value is not None:
-                setattr(session, key, value)
+        if name is not None:
+            session.name = name
+        if title_type is not None:
+            session.title_type = title_type
+        if title_overwritten is not None:
+            session.title_overwritten = title_overwritten
+        if last_title_message_count is not None:
+            session.last_title_message_count = last_title_message_count
         return session
 
-    async def list_messages(self, user_id, session_id, limit=0):
+    async def list_messages(
+        self, _user_id: str, session_id: UUID, limit: int = 0
+    ) -> list[SessionMessage]:
         msgs = [m for sid, m in self.messages if sid == session_id]
         if limit > 0:
             msgs = msgs[-limit:]
@@ -90,10 +110,10 @@ class _FakeSessionStore:
 
 
 class _FakeRedisStore:
-    def __init__(self):
-        self.messages = []
+    def __init__(self) -> None:
+        self.messages: list[tuple[str, ChatMessage]] = []
 
-    async def store_message(self, session_id, message):
+    async def store_message(self, session_id: str, message: ChatMessage) -> None:
         self.messages.append((session_id, message))
 
 
