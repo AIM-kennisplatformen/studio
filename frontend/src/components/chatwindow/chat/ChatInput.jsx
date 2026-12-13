@@ -45,7 +45,7 @@ export default function ChatInput({
   const [text, setText] = useAtom(textAtom);
   const [status, setStatus] = useAtom(textStatusAtom);
   const setMessages = useSetAtom(messagesAtom);
-  const [previousTourId, setPreviousTourId] = useAtom(previousTourIdAtom);
+  const [setPreviousTourId] = useAtom(previousTourIdAtom);
 
   const [isHelpModeActive, setIsHelpModeActive] = useAtom(helpModeAtom);
 
@@ -96,18 +96,24 @@ export default function ChatInput({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialText, sessionReady, status]);
 
+  // Returns null when the request fails
   async function chooseTour(question) {
-    const response = await fetch(`${BACKEND_BASE_URL}/tours/select`, {
-      method: "POST",
-      credentials: "include", // send the session cookie
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }),
-    });
-    if (!response.ok) {
-      console.error("Tour selection failed:", response.status);
+    try {
+      const response = await fetch(`${BACKEND_BASE_URL}/tours/select`, {
+        method: "POST",
+        credentials: "include", // send the session cookie
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question }),
+      });
+      if (!response.ok) {
+        console.error("Tour selection failed:", response.status);
+        return null;
+      }
+      return await response.json(); // { tour_id, probability, distribution, coverage }
+    } catch (err) {
+      console.error("Tour selection failed:", err);
       return null;
     }
-    return response.json(); // { tour_id, probability, distribution, coverage }
   }
 
   const toggleHelpMode = (active) => {
@@ -142,6 +148,15 @@ export default function ChatInput({
       const selection = await chooseTour(text);
       setStatus(RESPONSE_STATUS.READY);
 
+      // The request failed: keep the text so the user can try again
+      if (!selection) {
+        addMessage({
+          message: "Something went wrong. Please try again.",
+          type: MESSAGE_TYPES.SUPPORT_REPLY,
+        });
+        return;
+      }
+
       if (startTour(selection, text)) {
         setText("");
         setPreviousTourId(selection.tour_id);
@@ -150,7 +165,7 @@ export default function ChatInput({
           type: MESSAGE_TYPES.REPLAY_TOUR,
           action: () => startTour(selection, null),
         });
-      } else if (selection?.tour_id === null) {
+      } else if (selection.tour_id === null) {
         // No tour matches: still show the question, followed by a reply
         setMessages((prev) => [
           {
