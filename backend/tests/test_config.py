@@ -3,7 +3,9 @@ import pytest
 from src import config
 
 
-def test_postgres_dsn_percent_encodes_components(monkeypatch: pytest.MonkeyPatch):
+def test_postgres_dsn_percent_encodes_components(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("STUDIO_POSTGRES_USER", "studio")
     monkeypatch.setenv("STUDIO_POSTGRES_PASSWORD", "pa@ss:word")
     monkeypatch.setenv("STUDIO_POSTGRES_DB", "studio db")
@@ -15,7 +17,9 @@ def test_postgres_dsn_percent_encodes_components(monkeypatch: pytest.MonkeyPatch
     )
 
 
-def test_postgres_dsn_uses_host_and_port_overrides(monkeypatch: pytest.MonkeyPatch):
+def test_postgres_dsn_uses_host_and_port_overrides(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("STUDIO_POSTGRES_USER", "u")
     monkeypatch.setenv("STUDIO_POSTGRES_PASSWORD", "p")
     monkeypatch.setenv("STUDIO_POSTGRES_DB", "d")
@@ -25,7 +29,7 @@ def test_postgres_dsn_uses_host_and_port_overrides(monkeypatch: pytest.MonkeyPat
     assert config.postgres_dsn() == "postgresql://u:p@localhost:5433/d"
 
 
-def test_postgres_dsn_requires_components(monkeypatch: pytest.MonkeyPatch):
+def test_postgres_dsn_requires_components(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("STUDIO_POSTGRES_USER", raising=False)
 
     with pytest.raises(
