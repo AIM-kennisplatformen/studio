@@ -110,6 +110,8 @@ export default function Messages({
               action,
               options,
               supportMode,
+              practice,
+              supportModeOnly,
             }) => {
               switch (name) {
                 case MESSAGE_TYPES.SYSTEM_PROMPT:
@@ -135,7 +137,10 @@ export default function Messages({
                     <div
                       className="support-mode flex flex-row"
                       key={key}
-                      data-tour="selection-message">
+                      // Not the support mode FAQ, which has the same type
+                      data-tour={
+                        supportModeOnly ? undefined : "selection-message"
+                      }>
                       <SystemMessage value={value} options={options} />
                     </div>
                   );
@@ -151,7 +156,11 @@ export default function Messages({
                   );
                 case MESSAGE_TYPES.SUPPORT_REPLY:
                   return (
-                    <div className="support-mode flex flex-row" key={key}>
+                    <div
+                      className="support-mode flex flex-row"
+                      key={key}
+                      // The prompting tour highlights its example reply
+                      data-tour={practice ? "practice-reply" : undefined}>
                       <SystemMessage value={value} />
                     </div>
                   );

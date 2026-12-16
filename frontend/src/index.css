@@ -234,6 +234,19 @@ body.tour-no-overlay .driver-overlay {
   display: none;
 }
 
+/* Onboarding tour: no node clicks on steps without a task. !important is needed
+   to beat the inline pointer-events that React Flow sets on each node */
+body.tour-graph-locked .react-flow__node {
+  pointer-events: none !important;
+}
+
+/* Onboarding tour: pointer cursor on the nodes the current task asks to click.
+   driver.js adds these classes to the highlighted and allowed elements */
+.driver-active .react-flow__node.driver-active-element,
+.driver-active .react-flow__node.driver-allowed-element {
+  cursor: pointer;
+}
+
 /* Onboarding tour: fade highlight and popover out while the graph is moving,
    and back in once it has settled */
 body .driver-overlay,
@@ -304,6 +317,13 @@ body .driver-popover-footer button.driver-popover-footer-btn:focus-visible,
 body .driver-popover-close-btn:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+}
+
+/* A locked "Next" must look locked; the button colours above would hide that */
+body
+  .driver-popover-footer
+  button.driver-popover-footer-btn.driver-popover-btn-disabled {
+  opacity: 0.5;
 }
 
 /* The arrow follows the popover: white, or green where it meets the top edge */

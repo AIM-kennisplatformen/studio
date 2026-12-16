@@ -61,3 +61,7 @@ export const supportModeAtom = atom(false);
 export const graphMoveEndTriggerAtom = atom(0);
 
 export const previousTourIdAtom = atom(TOUR_IDS.NONE);
+
+// { onSubmit(text) } while a tour handles the chat input itself, so nothing is
+// sent to the backend
+export const tourSubmitAtom = atom(null);

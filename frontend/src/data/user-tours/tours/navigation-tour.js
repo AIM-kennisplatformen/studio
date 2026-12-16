@@ -1,11 +1,12 @@
 import { driver } from "driver.js";
 import "driver.js/dist/driver.css";
 import { getDefaultStore } from "jotai";
+import { messagesAtom, selectedNodeAtom } from "@/lib/atoms";
 import {
-  messagesAtom,
-  selectedNodeAtom,
-  graphMoveEndTriggerAtom,
-} from "@/lib/atoms";
+  addShowMeButton,
+  waitFor,
+  waitForGraphToSettle,
+} from "../interactiveSteps";
 
 export const TOUR_QUESTION = "How can I navigate through the graph?";
 export const TOUR_MESSAGE_NAME = "tour_message";
@@ -22,26 +23,11 @@ const DOCUMENT_TYPES = [
   "Project reports",
 ];
 
-// Safety cap while waiting for the graph's real "settled" signal (moveend),
-// in case it never fires for some reason
-const GRAPH_SETTLE_TIMEOUT_MS = 1500;
-
 const POPOVER_FADE_MS = 500;
 
 let activeTour = null;
 let anchorEl = null;
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function waitFor(getter, timeout = 3000) {
-  const start = Date.now();
-  while (Date.now() - start < timeout) {
-    const value = getter();
-    if (value) return value;
-    await sleep(50);
-  }
-  return null;
-}
+let cleanupTask = null;
 
 const normalize = (text) => text.trim().toLowerCase();
 
@@ -128,33 +114,17 @@ function fadeInPopover(popover) {
   );
 }
 
-/** Hides the highlight overlay + popover so they don't render mid-animation */
-function hideDuringTransition() {
-  document.body.classList.add("tour-transitioning");
-}
-
 /** Reveals the highlight overlay + popover again; call once a step is active */
 function showAfterTransition() {
   document.body.classList.remove("tour-transitioning");
 }
 
 /**
- * Simulates a user click on a node through React Flow's own click handling,
- * then waits for the graph's real moveend signal (not a guessed delay)
- * before letting the caller advance to the next step.
+ * Stops the user from clicking graph nodes, which would move the graph away
+ * from the highlight. Clicks from code (node.click()) still work.
  */
-async function clickNode(label) {
-  const node = await waitFor(() => findNode(label));
-  if (!node) return false;
-
-  hideDuringTransition();
-  const before = store.get(graphMoveEndTriggerAtom);
-  node.click();
-  await waitFor(
-    () => store.get(graphMoveEndTriggerAtom) !== before,
-    GRAPH_SETTLE_TIMEOUT_MS
-  );
-  return true;
+function lockGraph(locked) {
+  document.body.classList.toggle("tour-graph-locked", locked);
 }
 
 /** Runs an async step action, then advances (or aborts if it failed) */
@@ -163,6 +133,8 @@ function advanceAfter(action) {
   return async (_element, _step, { driver: tour }) => {
     if (busy) return;
     busy = true;
+    // Also while the graph is still moving; the next step unlocks it if needed
+    lockGraph(true);
     try {
       const ok = await action();
       if (ok === false) {
@@ -177,19 +149,68 @@ function advanceAfter(action) {
   };
 }
 
-function buildSteps() {
-  return [
+/** Stops the current task's "Show me" timer and listeners */
+function endTask() {
+  cleanupTask?.();
+  cleanupTask = null;
+}
+
+/**
+ * A step the user completes by clicking in the graph instead of pressing "Next"
+ * @param {object} step driver.js step, with a popover.instruction
+ * @param {object} task
+ * @param {() => Element | null} task.showMeNode node the "Show me" button clicks
+ * @param {(tour: object) => () => void} [task.listen] extra way to detect that
+ *   the task is done; returns its unsubscribe function
+ */
+function interactiveStep(step, { showMeNode, listen }) {
+  return {
+    ...step,
+    disableActiveInteraction: false,
+    onHighlighted: (_element, _step, { driver: tour }) => {
+      endTask();
+      const stops = [addShowMeButton(tour, showMeNode), listen?.(tour)];
+      cleanupTask = () => stops.forEach((stop) => stop?.());
+    },
+    onDeselected: endTask,
+  };
+}
+
+/** Completes the current step once one of these nodes gets selected */
+function advanceOnSelection(labels) {
+  const wanted = labels.map(normalize);
+  return (tour) =>
+    store.sub(selectedNodeAtom, () => {
+      const label = store.get(selectedNodeAtom)?.data?.label;
+      if (label && wanted.includes(normalize(label))) tour.advance();
+    });
+}
+
+/** A step the user completes by clicking the highlighted node */
+function clickNodeStep(label, popover) {
+  return interactiveStep(
     {
-      element: () => findNode(TARGET_GROUPS),
+      element: () => findNode(label),
+      advanceOn: "click",
       popover: {
-        title: "Nodes",
-        description:
-          "Each node in the graph represents a document or category of documents. Clicking on a node expands it to show its connections. Try clicking on <b>Target groups</b>!",
+        ...popover,
+        instruction: `Click on ${label}`,
         side: "bottom",
         align: "center",
-        onNextClick: advanceAfter(() => clickNode(TARGET_GROUPS)),
+        // The user already clicked, so only wait for the graph
+        onNextClick: advanceAfter(waitForGraphToSettle),
       },
     },
+    { showMeNode: () => findNode(label) }
+  );
+}
+
+function buildSteps() {
+  return [
+    clickNodeStep(TARGET_GROUPS, {
+      title: "Nodes",
+      description: "Each node represents a document or category of documents.",
+    }),
     {
       element: () => groupAnchor(DOCUMENT_TYPES),
       popover: {
@@ -219,28 +240,32 @@ function buildSteps() {
         align: "center",
       },
     },
-    {
-      element: () => groupAnchor(DOCUMENT_TYPES),
-      popover: {
-        title: "Specify the source",
-        description:
-          "You can further specify the source by selecting one of these nodes.",
-        side: "bottom",
-        align: "center",
-        onNextClick: advanceAfter(() => clickNode(GREY_LITERATURE)),
+    // Any of the three nodes completes this step. advanceOn only listens to the
+    // highlighted element (the invisible anchor), so watch the selection instead
+    interactiveStep(
+      {
+        element: () => groupAnchor(DOCUMENT_TYPES),
+        allowedElements: () => DOCUMENT_TYPES.map(findNode).filter(Boolean),
+        popover: {
+          title: "Specify the source",
+          description:
+            "You can further specify the source by selecting one of these nodes.",
+          instruction: "Click on one of the three document types",
+          side: "bottom",
+          align: "center",
+          onNextClick: advanceAfter(waitForGraphToSettle),
+        },
       },
-    },
-    {
-      element: () => findNode(TARGET_GROUPS),
-      popover: {
-        title: "Moving between levels",
-        description:
-          "You can navigate to different levels of the graph by clicking on nodes, or by asking a question that expands your search.",
-        side: "bottom",
-        align: "center",
-        onNextClick: advanceAfter(() => clickNode(TARGET_GROUPS)),
-      },
-    },
+      {
+        showMeNode: () => findNode(GREY_LITERATURE),
+        listen: advanceOnSelection(DOCUMENT_TYPES),
+      }
+    ),
+    clickNodeStep(TARGET_GROUPS, {
+      title: "Moving between levels",
+      description:
+        "You can navigate to different levels of the graph by clicking on nodes, or by asking a question that expands your search.",
+    }),
     {
       element: () => graphAnchor(),
       popover: {
@@ -285,17 +310,24 @@ export function startTour(question = TOUR_QUESTION) {
     nextBtnText: "Next",
     doneBtnText: "Done",
     allowClose: true,
+    // A near miss next to a node shouldn't end the tour; the close button and
+    // Escape still do
+    overlayClickBehavior: "none",
     disableActiveInteraction: true,
     stagePadding: 6,
     onPopoverRender: fadeInPopover,
     onHighlightStarted: (_element, step) => {
       showAfterTransition();
+      // Only steps with a task let the user click in the graph
+      lockGraph(!step.popover?.instruction);
       document.body.classList.toggle(
         "tour-no-overlay",
         step.popover?.popoverClass === "tour-floating"
       );
     },
     onDestroyed: () => {
+      endTask();
+      lockGraph(false);
       showAfterTransition();
       document.body.classList.remove("tour-no-overlay");
       removeAnchor();

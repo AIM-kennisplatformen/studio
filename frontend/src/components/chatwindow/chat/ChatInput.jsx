@@ -5,7 +5,7 @@ import {
   PromptInputTextarea,
   PromptInputToolbar,
 } from "@/components/shadcn-io/ai/prompt-input";
-import { useAtom, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 
 import { useChatWebSocket } from "../../../data/chatWebsocket";
 import {
@@ -19,6 +19,7 @@ import {
   previousTourIdAtom,
   textAtom,
   textStatusAtom,
+  tourSubmitAtom,
 } from "../../../lib/atoms.js";
 import { startTour } from "@/data/user-tours/tourHandler";
 import {
@@ -45,7 +46,7 @@ export default function ChatInput({
   const [status, setStatus] = useAtom(textStatusAtom);
   const setMessages = useSetAtom(messagesAtom);
   const setPreviousTourId = useSetAtom(previousTourIdAtom);
-
+  const tourSubmit = useAtomValue(tourSubmitAtom);
   const [isSupportModeActive, setIsSupportModeActive] =
     useAtom(supportModeAtom);
 
@@ -117,6 +118,8 @@ export default function ChatInput({
   }
 
   const toggleSupportMode = (active) => {
+    // Support mode stays as it was while a tour uses the input
+    if (tourSubmit) return;
     setIsSupportModeActive(active);
     if (!active) return;
 
@@ -127,20 +130,25 @@ export default function ChatInput({
       // TODO: replace with the real FAQ tours
       options: [
         {
-          label: "Start tour about navigation",
+          label: "Navigation",
           action: () => startTour({ tour_id: TOUR_IDS.NAVIGATION }, null),
         },
         {
-          label: "Start tour about prompting",
+          label: "Prompting",
           action: () => startTour({ tour_id: TOUR_IDS.PROMPTING }, null),
         },
-        { label: "Start tour about y", action: () => {} },
+        { label: "Sources", action: () => {} },
       ],
     });
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    // A tour is using the input: nothing goes to the backend
+    if (tourSubmit) {
+      tourSubmit.onSubmit(text);
+      return;
+    }
     if (!text || status !== RESPONSE_STATUS.READY) return;
 
     if (isSupportModeActive) {
@@ -157,8 +165,11 @@ export default function ChatInput({
         return;
       }
 
+      // Clear the input first: the prompting tour saves what is in it as the
+      // user's draft, and fills in its own example
+      if (selection.tour_id !== null) setText("");
+
       if (startTour(selection, text)) {
-        setText("");
         setPreviousTourId(selection.tour_id);
         addMessage({
           message: `You started the ${selection.tour_id} tour`,
