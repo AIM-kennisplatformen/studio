@@ -1,0 +1,20 @@
+@startuml
+!include <C4/C4_Component>
+
+System_Boundary(studio, "Studio") {
+  Container_Boundary(backend, "Backend API") {
+    Component(graph, "Knowledge graph", "In memory")
+    Component(sessions, "User sessions", "In memory")
+  }
+  ContainerDb(file, "Example graph data", "example-data.json")
+  Container(mcp, "MCP server", "FastMCP")
+  Container(worker, "LLM worker", "FastAPI")
+}
+System_Ext(zotero, "Zotero API", "Paper metadata.")
+ContainerDb(qdrant, "Qdrant", "Vector database")
+Rel(file, graph, "Loads at startup")
+Rel(zotero, mcp, "Returns metadata")
+Rel(qdrant, mcp, "Returns vector search results")
+Rel(mcp, worker, "Returns literature results")
+Rel(worker, sessions, "Chat history")
+@enduml

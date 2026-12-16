@@ -1,0 +1,23 @@
+@startuml
+!include <C4/C4_Sequence>
+
+AddRelTag("return", $lineStyle=DashedLine())
+
+Person(User, "User")
+Container(UI, "Chat UI", "React")
+Container(Backend, "Backend", "FastAPI")
+System_Ext(LLM, "Model provider")
+
+Rel(User, UI, "Type question")
+Rel(User, UI, "Press send")
+Rel(UI, Backend, "WebSocket message")
+Rel(UI, User, "Show <U+0022>Thinking...<U+0022>")
+Rel(Backend, LLM, "Process with tools")
+loop Streaming
+  Rel(LLM, Backend, "Token", $tags="return")
+  Rel(Backend, UI, "Message event", $tags="return")
+  Rel(UI, User, "Update response", $tags="return")
+end
+Rel(Backend, UI, "Done event", $tags="return")
+Rel(UI, User, "Final response", $tags="return")
+@enduml

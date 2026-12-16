@@ -1,0 +1,21 @@
+@startuml
+!include <C4/C4_Deployment>
+
+LAYOUT_TOP_DOWN()
+HIDE_STEREOTYPE()
+
+Deployment_Node(host, "Release VM", "Docker host") {
+  Deployment_Node(network, "Default Studio network", "Docker Compose") {
+    Container(frontend, "Frontend", "Nginx")
+    Container(backend, "Backend", "FastAPI")
+    ContainerDb(redis, "Redis", "Redis container")
+    ContainerDb(postgres, "PostgreSQL", "PostgreSQL container")
+  }
+  Deployment_Node(volume, "postgres_data", "Docker volume on the host")
+}
+
+Lay_R(frontend, backend)
+Lay_R(redis, postgres)
+Lay_D(frontend, redis)
+Rel_D(postgres, volume, "Mounts")
+@enduml

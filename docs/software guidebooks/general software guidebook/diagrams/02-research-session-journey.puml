@@ -1,0 +1,23 @@
+@startuml
+!include <C4/C4_Sequence>
+
+Person(researcher, "Researcher")
+System(studio, "Studio")
+
+group Question the root topic
+  Rel(researcher, studio, "Ask about intervention strategies (5/5)")
+  Rel(researcher, researcher, "Read the evidence-based answer (5/5)")
+  Rel(researcher, researcher, "Note cited sources (4/5)")
+end
+group Explore subtopics
+  Rel(researcher, studio, "Click Best practices (5/5)")
+  Rel(studio, researcher, "Show the prefetched answer (5/5)")
+  Rel(researcher, studio, "Click Target groups (5/5)")
+  Rel(studio, researcher, "Show the prefetched answer (5/5)")
+end
+group Deep dive
+  Rel(researcher, studio, "Ask a follow-up question (5/5)")
+  Rel(researcher, researcher, "Wait for a new search (3/5)")
+  Rel(researcher, researcher, "Read the detailed response (5/5)")
+end
+@enduml

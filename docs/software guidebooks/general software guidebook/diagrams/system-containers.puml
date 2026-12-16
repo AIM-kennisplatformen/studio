@@ -1,0 +1,27 @@
+@startuml
+!include <C4/C4_Container>
+
+Person(user, "Studio user")
+System_Boundary(studio, "Studio") {
+  Container(frontend, "Frontend", "React, Vite / Nginx", "Serves the SPA and proxies browser API traffic.")
+  Container(backend, "Backend", "FastAPI, Socket.IO", "Serves graph data, handles chat, and runs the retrieval agent.")
+  ContainerDb(pg, "PostgreSQL", "PostgreSQL", "Durable chat sessions and messages.")
+  ContainerDb(redis, "Redis", "Redis", "Expiring message lists.")
+}
+System_Ext(auth, "Authentik", "Identity provider.")
+System_Ext(mcp, "Literature MCP service", "Searches for evidence.")
+System_Ext(model, "Model provider", "OpenAI-compatible endpoint.")
+System_Ext(trace, "Langfuse", "Tracing and UI events.")
+Rel_D(user, frontend, "Uses /chatep/ and /chatep/api", "HTTPS")
+Rel_D(frontend, backend, "Proxies API traffic", "HTTP, Socket.IO")
+Rel_D(backend, pg, "Reads and writes chat sessions", "SQL")
+Rel_D(backend, redis, "Appends messages", "Redis protocol")
+Rel_R(backend, auth, "Authenticates users", "OAuth/OIDC")
+Rel_R(backend, mcp, "Retrieves literature", "MCP")
+Rel_R(backend, model, "Generates answers and titles", "OpenAI-compatible API")
+Rel_R(backend, trace, "Sends observations when configured")
+Lay_R(pg, redis)
+Lay_D(auth, mcp)
+Lay_D(mcp, model)
+Lay_D(model, trace)
+@enduml

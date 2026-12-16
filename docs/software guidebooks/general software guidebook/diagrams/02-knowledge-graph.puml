@@ -1,0 +1,22 @@
+@startuml
+!include <C4/C4_Context>
+
+Boundary(interventions, "Energy poverty", "Topic", $descr="Intervention strategies")
+Boundary(target, "Target groups", "Focus")
+Boundary(practices, "Best practices", "Focus")
+Boundary(strategy, "Strategic overview", "Focus")
+Boundary(scientific, "Scientific literature", "Literature kind")
+Boundary(grey, "Grey literature", "Literature kind")
+Boundary(reports, "Project reports", "Literature kind")
+
+Rel_D(interventions, target, "Has focus")
+Rel_D(interventions, practices, "Has focus")
+Rel_D(interventions, strategy, "Has focus")
+Rel_D(practices, scientific, "Includes")
+Rel_D(practices, grey, "Includes")
+Rel_D(practices, reports, "Includes")
+Lay_R(target, practices)
+Lay_R(practices, strategy)
+Lay_R(scientific, grey)
+Lay_R(grey, reports)
+@enduml

@@ -1,0 +1,17 @@
+@startuml
+!include <C4/C4_Component>
+
+Container_Boundary(worker, "LLM worker") {
+  Component(app, "Main app", "FastAPI", "Worker entry point.")
+  Component(ask, "Ask router", "FastAPI router", "/ask and /ask_stream endpoints.")
+  Component(factory, "Agent factory", "Python", "Creates MCPAgent instances.")
+  Component(trace, "Langfuse client", "Langfuse", "Tracing callbacks.")
+  Component(mcp, "MCP client", "mcp-use", "Connects to the MCP server.")
+  Component(model, "LLM client", "ChatOpenAI", "Wraps the model API.")
+}
+Rel(app, ask, "Includes")
+Rel(ask, factory, "Creates an agent per request")
+Rel(factory, trace, "Attaches callbacks")
+Rel(factory, mcp, "Configures")
+Rel(factory, model, "Configures")
+@enduml
