@@ -1,0 +1,14 @@
+@startuml
+!include <C4/C4_Sequence>
+
+Person(developer, "Developer")
+Container(spa, "Frontend SPA", "React, Vite")
+Container(mcp, "MCP server", "FastMCP")
+Container(worker, "LLM worker", "FastAPI")
+Container(backend, "Backend", "FastAPI")
+SHOW_INDEX()
+Rel(developer, spa, "Compile the frontend", "pixi run frontend_build")
+Rel(developer, mcp, "Start the tool server", "pixi run mcp_server")
+Rel(developer, worker, "Start the inference worker", "pixi run llm_worker")
+Rel(developer, backend, "Start the API", "pixi run backend_no_docker")
+@enduml

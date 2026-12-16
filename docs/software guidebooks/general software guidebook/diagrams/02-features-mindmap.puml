@@ -1,0 +1,13 @@
+@startuml
+!include <C4/C4_Context>
+
+System(studio, "Studio")
+Boundary(graph, "Knowledge graph", "Capability", $descr="Interactive visualization\nNode navigation\nRelationship exploration")
+Boundary(chat, "AI chat", "Capability", $descr="Natural-language Q&A\nEvidence-based answers\nStreaming responses")
+Boundary(search, "Literature search", "Capability", $descr="Zotero integration\nSemantic search\nCitation support")
+Boundary(auth, "Authentication", "Capability", $descr="OAuth/OIDC\nSession management")
+Rel_D(studio, graph, "Offers")
+Rel_D(studio, chat, "Offers")
+Rel_D(studio, search, "Offers")
+Rel_D(studio, auth, "Offers")
+@enduml

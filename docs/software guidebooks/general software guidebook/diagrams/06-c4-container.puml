@@ -1,0 +1,26 @@
+@startuml
+!include <C4/C4_Container>
+
+Person(researcher, "Researcher", "Domain expert.")
+System_Boundary(studio, "Studio application") {
+  Container(spa, "Frontend SPA", "React 19, Vite", "Interactive graph and chat.")
+  Container(backend, "Backend API", "FastAPI, Python", "Serves the frontend, authenticates users, and proxies to the worker.")
+  Container(worker, "LLM worker", "FastAPI, LangChain", "Orchestrates generation with MCP tools.")
+  Container(mcp, "MCP server", "FastMCP, Python", "Provides the paper search tool.")
+  ContainerDb(qdrant, "Qdrant", "Vector database", "Stores document embeddings.")
+}
+System_Ext(auth, "Authentik", "OAuth provider.")
+System_Ext(zotero, "Zotero API", "Paper metadata.")
+System_Ext(model, "LLM provider", "Ollama or OpenAI.")
+System_Ext(trace, "Langfuse", "Observability.")
+Rel_D(researcher, spa, "Uses", "HTTPS")
+Rel_D(spa, backend, "Calls the API", "REST, WebSocket")
+Rel_R(backend, auth, "Authenticates users", "OAuth/OIDC")
+Rel_D(backend, worker, "Requests inference", "HTTP/SSE")
+Rel_D(worker, mcp, "Calls tools", "MCP/SSE")
+Rel_D(mcp, qdrant, "Searches vectors", "HTTP/gRPC")
+Rel_L(mcp, zotero, "Fetches metadata", "REST")
+Rel_R(worker, model, "Requests generation", "OpenAI API")
+Rel_R(worker, trace, "Sends traces", "REST")
+Lay_D(model, trace)
+@enduml
