@@ -1,10 +1,10 @@
 import asyncio
 from datetime import UTC, datetime
 from typing import Literal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 
 from src.endpoints import sessions as sessions_module
 from src.models.session import Session, SessionMessage
@@ -12,28 +12,28 @@ from src.utility.session_store import ACTIVE_SESSION_KEY, active_session_ids
 
 
 class _FakeSessionStore:
-    def __init__(self):
-        self.session = Session(
+    def __init__(self) -> None:
+        self.session: Session = Session(
             session_id=uuid4(),
             user_id="user-1",
             name="Energy Poverty Actions",
             updated_at=datetime.now(UTC),
             message_count=2,
-            title_type="static",
+            title_type="dynamic",
             title_overwritten=False,
             last_title_message_count=0,
         )
-        self.foreign_session = Session(
+        self.foreign_session: Session = Session(
             session_id=uuid4(),
             user_id="user-2",
             name="Foreign",
             updated_at=datetime.now(UTC),
             message_count=0,
-            title_type="static",
+            title_type="dynamic",
             title_overwritten=False,
             last_title_message_count=0,
         )
-        self.messages = [
+        self.messages: list[SessionMessage] = [
             SessionMessage(
                 message_id=uuid4(),
                 role="user",
@@ -49,13 +49,14 @@ class _FakeSessionStore:
                 updated_at=datetime.now(UTC),
             ),
         ]
+        self.created_session: Session | None = None
 
     async def create_session(
         self,
-        user_id,
-        name="New session",
-        title_type: Literal["static", "dynamic"] = "static",
-    ):
+        user_id: str,
+        name: str = "New session",
+        title_type: Literal["static", "dynamic"] = "dynamic",
+    ) -> Session:
         self.created_session = Session(
             session_id=uuid4(),
             user_id=user_id,
@@ -68,39 +69,57 @@ class _FakeSessionStore:
         )
         return self.created_session
 
-    async def list_sessions(self, user_id):
+    async def list_sessions(self, user_id: str) -> list[Session]:
         return [self.session] if user_id == self.session.user_id else []
 
-    async def get_session(self, user_id, session_id):
+    async def get_session(self, user_id: str, session_id: UUID) -> Session | None:
         if user_id == self.session.user_id and session_id == self.session.session_id:
             return self.session
         return None
 
-    async def list_messages(self, user_id, session_id):
+    async def list_messages(
+        self, user_id: str, session_id: UUID
+    ) -> list[SessionMessage]:
         if user_id == self.session.user_id and session_id == self.session.session_id:
             return self.messages
         return []
 
-    async def update_session_meta(self, user_id, session_id, **kwargs):
+    async def update_session_meta(
+        self,
+        user_id: str,
+        session_id: UUID,
+        name: str | None = None,
+        title_type: Literal["static", "dynamic"] | None = None,
+        title_overwritten: bool | None = None,
+        last_title_message_count: int | None = None,
+    ) -> Session | None:
         if user_id != self.session.user_id or session_id != self.session.session_id:
             return None
-        for key, value in kwargs.items():
-            if value is not None:
-                setattr(self.session, key, value)
+        if name is not None:
+            self.session.name = name
+        if title_type is not None:
+            self.session.title_type
+        if title_overwritten is not None:
+            self.session.title_overwritten = title_overwritten
+        if last_title_message_count is not None:
+            self.session.last_title_message_count = last_title_message_count
         return self.session
 
 
-class _FakeRequest:
-    def __init__(self):
-        self.session = {}
+def _request_with_session(session: dict[str, object]) -> Request:
+    return Request({"type": "http", "session": session})
 
 
-def _install_fake_store(monkeypatch, fake_store):
+def _install_fake_store(
+    monkeypatch: pytest.MonkeyPatch, fake_store: _FakeSessionStore
+) -> None:
     monkeypatch.setattr(sessions_module, "postgres_store", fake_store)
 
 
-def test_list_sessions_returns_only_current_user_sessions(monkeypatch):
-    async def exercise_endpoint():
+def test_list_sessions_returns_only_current_user_sessions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def exercise_endpoint() -> None:
         fake_store = _FakeSessionStore()
         _install_fake_store(monkeypatch, fake_store)
 
@@ -111,10 +130,12 @@ def test_list_sessions_returns_only_current_user_sessions(monkeypatch):
     asyncio.run(exercise_endpoint())
 
 
-def test_create_session_updates_http_and_socket_visible_state(monkeypatch):
-    async def exercise_endpoint():
+def test_create_session_updates_http_and_socket_visible_state(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def exercise_endpoint() -> None:
         fake_store = _FakeSessionStore()
-        request = _FakeRequest()
+        request = _request_with_session({})
         _install_fake_store(monkeypatch, fake_store)
         active_session_ids.clear()
 
@@ -123,6 +144,7 @@ def test_create_session_updates_http_and_socket_visible_state(monkeypatch):
             user={"sub": "user-1"},
         )
 
+        assert fake_store.created_session is not None
         assert response.session_id == fake_store.created_session.session_id
         assert response.user_id == "user-1"
         assert active_session_ids["user-1"] == response.session_id
@@ -131,8 +153,10 @@ def test_create_session_updates_http_and_socket_visible_state(monkeypatch):
     asyncio.run(exercise_endpoint())
 
 
-def test_get_session_returns_session_and_messages(monkeypatch):
-    async def exercise_endpoint():
+def test_get_session_returns_session_and_messages(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def exercise_endpoint() -> None:
         fake_store = _FakeSessionStore()
         _install_fake_store(monkeypatch, fake_store)
 
@@ -151,13 +175,15 @@ def test_get_session_returns_session_and_messages(monkeypatch):
     asyncio.run(exercise_endpoint())
 
 
-def test_get_session_returns_404_for_foreign_session(monkeypatch):
-    async def exercise_endpoint():
+def test_get_session_returns_404_for_foreign_session(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def exercise_endpoint() -> None:
         fake_store = _FakeSessionStore()
         _install_fake_store(monkeypatch, fake_store)
 
         with pytest.raises(HTTPException) as exc:
-            await sessions_module.get_session(
+            _ = await sessions_module.get_session(
                 fake_store.foreign_session.session_id,
                 user={"sub": "user-1"},
             )
@@ -167,10 +193,12 @@ def test_get_session_returns_404_for_foreign_session(monkeypatch):
     asyncio.run(exercise_endpoint())
 
 
-def test_activate_session_updates_http_and_socket_visible_state(monkeypatch):
-    async def exercise_endpoint():
+def test_activate_session_updates_http_and_socket_visible_state(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def exercise_endpoint() -> None:
         fake_store = _FakeSessionStore()
-        request = _FakeRequest()
+        request = _request_with_session({})
         _install_fake_store(monkeypatch, fake_store)
         active_session_ids.clear()
 
@@ -187,8 +215,10 @@ def test_activate_session_updates_http_and_socket_visible_state(monkeypatch):
     asyncio.run(exercise_endpoint())
 
 
-def test_update_session_name_sets_overwritten_flag(monkeypatch):
-    async def exercise_endpoint():
+def test_update_session_name_sets_overwritten_flag(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def exercise_endpoint() -> None:
         fake_store = _FakeSessionStore()
         _install_fake_store(monkeypatch, fake_store)
 
@@ -208,8 +238,8 @@ def test_update_session_name_sets_overwritten_flag(monkeypatch):
     asyncio.run(exercise_endpoint())
 
 
-def test_update_session_title_type(monkeypatch):
-    async def exercise_endpoint():
+def test_update_session_title_type(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def exercise_endpoint() -> None:
         fake_store = _FakeSessionStore()
         _install_fake_store(monkeypatch, fake_store)
 
@@ -229,8 +259,10 @@ def test_update_session_title_type(monkeypatch):
     asyncio.run(exercise_endpoint())
 
 
-def test_update_session_returns_404_for_foreign_session(monkeypatch):
-    async def exercise_endpoint():
+def test_update_session_returns_404_for_foreign_session(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def exercise_endpoint() -> None:
         fake_store = _FakeSessionStore()
         _install_fake_store(monkeypatch, fake_store)
 
@@ -238,7 +270,7 @@ def test_update_session_returns_404_for_foreign_session(monkeypatch):
 
         body = UpdateSessionRequest(name="Hack")
         with pytest.raises(HTTPException) as exc:
-            await sessions_module.update_session(
+            _ = await sessions_module.update_session(
                 fake_store.foreign_session.session_id,
                 body,
                 user={"sub": "user-1"},

@@ -1,25 +1,30 @@
+# pyright: reportPrivateUsage=false
 import asyncio
 import time
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Literal
-from uuid import uuid4
+from uuid import UUID, uuid4
+
+import pytest
 
 from src.endpoints import chat as chat_module
+from src.models.chat_message import ChatMessage
 from src.models.session import Session, SessionMessage, TitleCandidate
 from src.utility.session_store import active_session_ids
 
 
 class _FakeSessionStore:
-    def __init__(self):
-        self.sessions = []
-        self.messages = []
+    def __init__(self) -> None:
+        self.sessions: list[Session] = []
+        self.messages: list[tuple[UUID, SessionMessage]] = []
 
     async def create_session(
         self,
-        user_id,
-        name="New session",
-        title_type: Literal["static", "dynamic"] = "static",
-    ):
+        user_id: str,
+        name: str = "New session",
+        title_type: Literal["static", "dynamic"] = "dynamic",
+    ) -> Session:
         session = Session(
             session_id=uuid4(),
             user_id=user_id,
@@ -33,7 +38,7 @@ class _FakeSessionStore:
         self.sessions.append(session)
         return session
 
-    async def get_session(self, user_id, session_id):
+    async def get_session(self, user_id: str, session_id: UUID) -> Session | None:
         return next(
             (
                 session
@@ -43,11 +48,13 @@ class _FakeSessionStore:
             None,
         )
 
-    async def get_latest_session(self, user_id):
+    async def get_latest_session(self, user_id: str) -> Session | None:
         sessions = [session for session in self.sessions if session.user_id == user_id]
         return max(sessions, key=lambda session: session.updated_at, default=None)
 
-    async def add_message(self, user_id, session_id, role, content):
+    async def add_message(
+        self, user_id: str, session_id: UUID, role: Literal["ai", "user"], content: str
+    ) -> SessionMessage:
         if await self.get_session(user_id, session_id) is None:
             raise ValueError("Session not found")
 
@@ -61,28 +68,45 @@ class _FakeSessionStore:
         self.messages.append((session_id, message))
         return message
 
-    async def increment_message_count(self, user_id, session_id):
+    async def increment_message_count(self, user_id: str, session_id: UUID) -> None:
         session = await self.get_session(user_id, session_id)
         if session:
             session.message_count += 1
 
-    async def update_session_name(self, user_id, session_id, name, current_name=None):
+    async def update_session_name(
+        self, user_id: str, session_id: UUID, name: str, current_name: str | None = None
+    ) -> Session | None:
         session = await self.get_session(user_id, session_id)
         if session and (current_name is None or session.name == current_name):
             session.name = name
             return session
         return session if session else None
 
-    async def update_session_meta(self, user_id, session_id, **kwargs):
+    async def update_session_meta(
+        self,
+        user_id: str,
+        session_id: UUID,
+        name: str | None = None,
+        title_type: Literal["static", "dynamic"] | None = None,
+        title_overwritten: bool | None = None,
+        last_title_message_count: int | None = None,
+    ) -> Session | None:
         session = await self.get_session(user_id, session_id)
         if not session:
             return None
-        for key, value in kwargs.items():
-            if value is not None:
-                setattr(session, key, value)
+        if name is not None:
+            session.name = name
+        if title_type is not None:
+            session.title_type = title_type
+        if title_overwritten is not None:
+            session.title_overwritten = title_overwritten
+        if last_title_message_count is not None:
+            session.last_title_message_count = last_title_message_count
         return session
 
-    async def list_messages(self, user_id, session_id, limit=0):
+    async def list_messages(
+        self, _user_id: str, session_id: UUID, limit: int = 0
+    ) -> list[SessionMessage]:
         msgs = [m for sid, m in self.messages if sid == session_id]
         if limit > 0:
             msgs = msgs[-limit:]
@@ -90,15 +114,17 @@ class _FakeSessionStore:
 
 
 class _FakeRedisStore:
-    def __init__(self):
-        self.messages = []
+    def __init__(self) -> None:
+        self.messages: list[tuple[str, ChatMessage]] = []
 
-    async def store_message(self, session_id, message):
+    async def store_message(self, session_id: str, message: ChatMessage) -> None:
         self.messages.append((session_id, message))
 
 
-def test_chat_helpers_auto_create_session_and_mirror_messages(monkeypatch):
-    async def exercise_chat_persistence():
+def test_chat_helpers_auto_create_session_and_mirror_messages(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def exercise_chat_persistence() -> None:
         fake_postgres_store = _FakeSessionStore()
         fake_redis_store = _FakeRedisStore()
         monkeypatch.setattr(chat_module, "postgres_store", fake_postgres_store)
@@ -135,7 +161,7 @@ def test_chat_helpers_auto_create_session_and_mirror_messages(monkeypatch):
     asyncio.run(exercise_chat_persistence())
 
 
-def test_format_history_text_uses_api_roles():
+def test_format_history_text_uses_api_roles() -> None:
     now = datetime.now(UTC)
     messages = [
         SessionMessage(
@@ -157,7 +183,9 @@ def test_format_history_text_uses_api_roles():
     assert chat_module._format_history_text(messages) == "User: Question\nAI: Answer"
 
 
-def test_message_selection_is_authoritative_and_invalid_values_preserve_context():
+def test_message_selection_is_authoritative_and_invalid_values_preserve_context() -> (
+    None
+):
     assert chat_module._resolve_selected_subnode(
         {"selected_node_id": 4}, 1, "root"
     ) == (4, "Strategic overview")
@@ -172,8 +200,8 @@ def test_message_selection_is_authoritative_and_invalid_values_preserve_context(
     ) == (11, "Strategic overview / Scientific literature")
 
 
-def test_store_chat_message_increments_counter(monkeypatch):
-    async def exercise():
+def test_store_chat_message_increments_counter(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def exercise() -> None:
         fake_store = _FakeSessionStore()
         fake_redis = _FakeRedisStore()
         monkeypatch.setattr(chat_module, "postgres_store", fake_store)
@@ -200,8 +228,10 @@ def test_store_chat_message_increments_counter(monkeypatch):
     asyncio.run(exercise())
 
 
-def test_dynamic_approval_mode_emits_candidate_without_applying(monkeypatch):
-    async def exercise():
+def test_dynamic_approval_mode_emits_candidate_without_applying(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def exercise() -> None:
         fake_store = _FakeSessionStore()
         monkeypatch.setattr(chat_module, "postgres_store", fake_store)
         monkeypatch.setattr(
@@ -244,8 +274,10 @@ def test_dynamic_approval_mode_emits_candidate_without_applying(monkeypatch):
     asyncio.run(exercise())
 
 
-def test_dynamic_autoapply_mode_applies_and_emits(monkeypatch):
-    async def exercise():
+def test_dynamic_autoapply_mode_applies_and_emits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def exercise() -> None:
         fake_store = _FakeSessionStore()
         monkeypatch.setattr(chat_module, "postgres_store", fake_store)
         monkeypatch.setattr(
@@ -285,8 +317,8 @@ def test_dynamic_autoapply_mode_applies_and_emits(monkeypatch):
     asyncio.run(exercise())
 
 
-def test_title_revert_restores_previous_name(monkeypatch):
-    async def exercise():
+def test_title_revert_restores_previous_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def exercise() -> None:
         fake_store = _FakeSessionStore()
         monkeypatch.setattr(chat_module, "postgres_store", fake_store)
         emissions: list[tuple[str, str, dict[str, object]]] = []
@@ -321,8 +353,10 @@ def test_title_revert_restores_previous_name(monkeypatch):
     asyncio.run(exercise())
 
 
-def test_title_candidate_accept_applies_and_emits(monkeypatch):
-    async def exercise():
+def test_title_candidate_accept_applies_and_emits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def exercise() -> None:
         fake_store = _FakeSessionStore()
         monkeypatch.setattr(chat_module, "postgres_store", fake_store)
         emissions: list[tuple[str, str, dict[str, object]]] = []
@@ -359,8 +393,10 @@ def test_title_candidate_accept_applies_and_emits(monkeypatch):
     asyncio.run(exercise())
 
 
-def test_title_candidate_reject_discards_without_change(monkeypatch):
-    async def exercise():
+def test_title_candidate_reject_discards_without_change(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def exercise() -> None:
         fake_store = _FakeSessionStore()
         monkeypatch.setattr(chat_module, "postgres_store", fake_store)
         emissions: list[tuple[str, str, dict[str, object]]] = []
@@ -394,8 +430,10 @@ def test_title_candidate_reject_discards_without_change(monkeypatch):
     asyncio.run(exercise())
 
 
-def test_title_candidate_expired_accept_is_noop(monkeypatch):
-    async def exercise():
+def test_title_candidate_expired_accept_is_noop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def exercise() -> None:
         fake_store = _FakeSessionStore()
         monkeypatch.setattr(chat_module, "postgres_store", fake_store)
         emissions: list[tuple[str, str, dict[str, object]]] = []
@@ -429,22 +467,26 @@ def test_title_candidate_expired_accept_is_noop(monkeypatch):
     asyncio.run(exercise())
 
 
-def _async_title(title: str):
-    async def stub(*args: object, **kwargs: object) -> str:
+def _async_title(title: str) -> Callable[[str], Awaitable[str]]:
+    async def stub(_conversation_text: str) -> str:
         return title
 
     return stub
 
 
-def _async_emit_collector(emissions: list[tuple[str, str, dict[str, object]]]):
-    async def stub(user_id: str, event: str, payload: dict[str, object]):
+def _async_emit_collector(
+    emissions: list[tuple[str, str, dict[str, object]]],
+) -> Callable[[str, str, dict[str, object]], Awaitable[None]]:
+    async def stub(user_id: str, event: str, payload: dict[str, object]) -> None:
         emissions.append((user_id, event, payload))
 
     return stub
 
 
-def test_maybe_generate_title_skips_when_overwritten(monkeypatch):
-    async def exercise():
+def test_maybe_generate_title_skips_when_overwritten(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def exercise() -> None:
         fake_store = _FakeSessionStore()
         monkeypatch.setattr(chat_module, "postgres_store", fake_store)
 
@@ -462,8 +504,10 @@ def test_maybe_generate_title_skips_when_overwritten(monkeypatch):
     asyncio.run(exercise())
 
 
-def test_maybe_generate_title_skips_when_not_default_and_not_dynamic(monkeypatch):
-    async def exercise():
+def test_maybe_generate_title_skips_when_not_default_and_not_dynamic(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def exercise() -> None:
         fake_store = _FakeSessionStore()
         monkeypatch.setattr(chat_module, "postgres_store", fake_store)
 
@@ -481,8 +525,10 @@ def test_maybe_generate_title_skips_when_not_default_and_not_dynamic(monkeypatch
     asyncio.run(exercise())
 
 
-def test_maybe_generate_title_skips_when_dynamic_below_threshold(monkeypatch):
-    async def exercise():
+def test_maybe_generate_title_skips_when_dynamic_below_threshold(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def exercise() -> None:
         fake_store = _FakeSessionStore()
         monkeypatch.setattr(chat_module, "postgres_store", fake_store)
 
@@ -502,8 +548,10 @@ def test_maybe_generate_title_skips_when_dynamic_below_threshold(monkeypatch):
     asyncio.run(exercise())
 
 
-def test_maybe_generate_title_triggers_for_default_session(monkeypatch):
-    async def exercise():
+def test_maybe_generate_title_triggers_for_default_session(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def exercise() -> None:
         fake_store = _FakeSessionStore()
         monkeypatch.setattr(chat_module, "postgres_store", fake_store)
 
@@ -520,8 +568,10 @@ def test_maybe_generate_title_triggers_for_default_session(monkeypatch):
     asyncio.run(exercise())
 
 
-def test_maybe_generate_title_triggers_for_dynamic_at_threshold(monkeypatch):
-    async def exercise():
+def test_maybe_generate_title_triggers_for_dynamic_at_threshold(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def exercise() -> None:
         fake_store = _FakeSessionStore()
         monkeypatch.setattr(chat_module, "postgres_store", fake_store)
 
