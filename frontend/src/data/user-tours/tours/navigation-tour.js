@@ -102,16 +102,17 @@ function graphAnchor() {
   });
 }
 
-function addTourMessage(name, value, helpMode = false) {
+function addTourMessage(name, value, supportMode = false) {
   store.set(messagesAtom, (prev) => [
-    { key: (prev[0]?.key || 0) + 1, name, value, helpMode },
+    { key: (prev[0]?.key || 0) + 1, name, value, supportMode },
     ...prev,
   ]);
 }
 
 function removeTourMessages() {
   store.set(messagesAtom, (prev) =>
-    prev.filter((m) => m.name !== TOUR_MESSAGE_NAME)
+    // The support mode welcome message stays until support mode ends
+    prev.filter((m) => m.name !== TOUR_MESSAGE_NAME || m.supportModeOnly)
   );
 }
 

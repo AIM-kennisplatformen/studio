@@ -38,8 +38,7 @@ export function cn(...inputs) {
  * @param {string} params.message - Text shown in the message.
  * @param {string} [params.type] - One of MESSAGE_TYPES.
  * @param {Function} [params.action] - Click handler of the message itself (e.g. replay tour).
- * @param {object} [params.targetAtom] - Pass helpModeMessagesAtom for messages that should
- *   only live while help mode is active.
+ * @param {boolean} [params.supportModeOnly] - The message is removed when support mode ends.
  * @param {{label: string, action: Function}[]} [params.options] - Clickable options shown
  *   under the message, e.g.
  *   [{ label: "Start tour about x", action: () => startTourA() }]
@@ -48,7 +47,7 @@ export function addMessage({
   message,
   type = MESSAGE_TYPES.TOUR,
   action,
-  targetAtom = messagesAtom,
+  supportModeOnly = false,
   options,
 }) {
   if (!Object.values(MESSAGE_TYPES).includes(type)) {
@@ -56,8 +55,15 @@ export function addMessage({
     return;
   }
 
-  getDefaultStore().set(targetAtom, (prev) => [
-    { key: (prev[0]?.key || 0) + 1, name: type, value: message, action, options },
+  getDefaultStore().set(messagesAtom, (prev) => [
+    {
+      key: (prev[0]?.key || 0) + 1,
+      name: type,
+      value: message,
+      action,
+      options,
+      supportModeOnly,
+    },
     ...prev,
   ]);
 }

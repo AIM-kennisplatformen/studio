@@ -12,8 +12,7 @@ import {
 
 import { logEvent } from "../../../data/api";
 import {
-  helpModeAtom,
-  helpModeMessagesAtom,
+  supportModeAtom,
   lastDoneMessageKeyAtom,
   messagesAtom,
   revertTitleEmitAtom,
@@ -34,8 +33,7 @@ export default function Messages({
   showSystemMessages,
 }) {
   const messages = useAtomValue(messagesAtom);
-  const helpMessages = useAtomValue(helpModeMessagesAtom);
-  const isHelpModeActive = useAtomValue(helpModeAtom);
+  const isSupportModeActive = useAtomValue(supportModeAtom);
   const setMessages = useSetAtom(messagesAtom);
   const status = useAtomValue(textStatusAtom);
   const lastDoneKey = useAtomValue(lastDoneMessageKeyAtom);
@@ -80,14 +78,8 @@ export default function Messages({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, lastDoneKey, messages]);
 
-  // Help mode messages are cleared when help mode ends, and are always the
-  // newest, so they are shown after the regular messages.
-  const reversedMessages = [
-    ...[...messages].reverse(),
-    ...[...helpMessages]
-      .reverse()
-      .map((m) => ({ ...m, key: `help-${m.key}` })),
-  ];
+  // messagesAtom is newest first, the chat shows oldest first
+  const reversedMessages = [...messages].reverse();
   const lastDoneIndex = reversedMessages.findIndex(
     ({ key }) => key === lastDoneKey
   );
@@ -117,7 +109,7 @@ export default function Messages({
               reverted,
               action,
               options,
-              helpMode,
+              supportMode,
             }) => {
               switch (name) {
                 case MESSAGE_TYPES.SYSTEM_PROMPT:
@@ -141,7 +133,7 @@ export default function Messages({
                 case MESSAGE_TYPES.TOUR:
                   return (
                     <div
-                      className="help-mode flex flex-row"
+                      className="support-mode flex flex-row"
                       key={key}
                       data-tour="selection-message">
                       <SystemMessage value={value} options={options} />
@@ -149,7 +141,7 @@ export default function Messages({
                   );
                 case MESSAGE_TYPES.REPLAY_TOUR:
                   return (
-                    <div className="help-mode flex flex-row" key={key}>
+                    <div className="support-mode flex flex-row" key={key}>
                       <SystemMessage
                         type={"replayTourMessage"}
                         value={value}
@@ -159,7 +151,7 @@ export default function Messages({
                   );
                 case MESSAGE_TYPES.SUPPORT_REPLY:
                   return (
-                    <div className="help-mode flex flex-row" key={key}>
+                    <div className="support-mode flex flex-row" key={key}>
                       <SystemMessage value={value} />
                     </div>
                   );
@@ -182,14 +174,16 @@ export default function Messages({
 
               return (
                 // Questions asked in support mode stay blue
-                <div key={key} className={helpMode ? "help-mode" : undefined}>
+                <div
+                  key={key}
+                  className={supportMode ? "support-mode" : undefined}>
                   <UserMessage value={value} />
                 </div>
               );
             }
           )}
         {status === RESPONSE_STATUS.THINKING && (
-          <div className={isHelpModeActive ? "help-mode" : ""}>
+          <div className={isSupportModeActive ? "support-mode" : ""}>
             <Reasoning isStreaming={status === RESPONSE_STATUS.THINKING}>
               <ReasoningTrigger className="text-primary! cursor-text! bg-transparent!">
                 🧠 Thinking...

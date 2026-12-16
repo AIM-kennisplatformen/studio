@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import { useAtom, useSetAtom } from "jotai";
-import { helpModeAtom, helpModeMessagesAtom } from "@/lib/atoms";
+import { supportModeAtom, messagesAtom } from "@/lib/atoms";
 import Chat from "./chat/Chat";
 import UserMenu from "./UserMenu";
 import ChatSessionOverview from "./ChatSessionOverview";
@@ -14,18 +14,20 @@ export default function ChatWindow() {
   const [currentChat, setCurrentChat] = useState(null);
   const [chatActive, setChatActive] = useState(true);
   const [pendingMessage, setPendingMessage] = useState(null);
-  const [isHelpModeActive, setIsHelpModeActive] = useAtom(helpModeAtom);
-  const setHelpModeMessages = useSetAtom(helpModeMessagesAtom);
+  const [isSupportModeActive, setIsSupportModeActive] =
+    useAtom(supportModeAtom);
+  const setMessages = useSetAtom(messagesAtom);
 
-  // Opening the chat overview turns help mode off
+  // Opening the chat overview turns support mode off
   useEffect(() => {
-    if (!chatActive) setIsHelpModeActive(false);
-  }, [chatActive, setIsHelpModeActive]);
+    if (!chatActive) setIsSupportModeActive(false);
+  }, [chatActive, setIsSupportModeActive]);
 
-  // Help mode messages only live as long as help mode is active
+  // Support-mode-only messages live as long as support mode is active
   useEffect(() => {
-    if (!isHelpModeActive) setHelpModeMessages([]);
-  }, [isHelpModeActive, setHelpModeMessages]);
+    if (isSupportModeActive) return;
+    setMessages((prev) => prev.filter((m) => !m.supportModeOnly));
+  }, [isSupportModeActive, setMessages]);
 
   const handleTitleUpdate = useCallback((sessionId, name) => {
     setCurrentChat((prev) =>

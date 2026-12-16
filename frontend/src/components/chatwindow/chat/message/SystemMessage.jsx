@@ -1,4 +1,10 @@
-import { CircleCheck, MonitorCog, PenLine, Play } from "lucide-react";
+import {
+  CircleCheck,
+  MonitorCog,
+  PenLine,
+  Play,
+  RotateCcw,
+} from "lucide-react";
 import { Response } from "@/components/shadcn-io/ai/response";
 import { cn } from "@/lib/utils";
 
@@ -74,8 +80,8 @@ export default function SystemMessage({
 
     case "replayTourMessage":
       return (
-        <div className="chat-theme flex w-full flex-col items-start gap-1 pr-[5%]">
-          <span className="text-muted-foreground flex items-center gap-1.5 text-[10px] font-semibold tracking-wider uppercase">
+        <div className="chat-theme flex w-full flex-col gap-1 pr-[5%]">
+          <span className="text-muted-foreground flex items-start gap-1.5 text-[10px] font-semibold tracking-wider uppercase">
             <MonitorCog className="h-3 w-3" /> System Message
           </span>
           <div
@@ -84,16 +90,17 @@ export default function SystemMessage({
             }>
             <Response
               className={
-                "text-primary-dark min-w-0 flex-1 text-[13.5px] leading-snug wrap-break-word"
+                "text-primary-dark h-auto min-w-0 flex-1 items-center! text-[13.5px] leading-snug wrap-break-word"
               }>
               {value}
             </Response>
             {onButtonClick && (
-              <p
-                className="text-primary-dark hover:text-primary/70 gap-1 text-xs font-bold italic underline hover:cursor-pointer"
+              <button
+                className="text-primary-dark hover:text-primary/70 flex flex-row items-center gap-2 text-xs! hover:cursor-pointer"
                 onClick={onButtonClick}>
                 Replay tour
-              </p>
+                <RotateCcw className="size-3.5" />
+              </button>
             )}
           </div>
         </div>
@@ -117,20 +124,19 @@ export default function SystemMessage({
             </Response>
             {options?.length > 0 && (
               <div className="flex w-full flex-wrap py-2 pe-5">
-                <ul className="w-full list-outside list-disc pl-4">
-                  {options.map(({ label, action }) => (
-                    <li
-                      key={label}
-                      className="text-primary-dark mb-2 text-sm font-semibold">
-                      <div className="flex flex-row items-center justify-between">
-                        {label}
-                        <button className="py-2!" onClick={action}>
-                          <Play className="size-2 fill-white" />
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                {options.map(({ label, action }) => (
+                  <div
+                    className="my-1 flex w-full flex-row items-center justify-between gap-2 rounded-md bg-white p-2 px-4 text-[13.5px]"
+                    key={label}>
+                    {label}
+                    <button
+                      className="flex flex-row items-center gap-2 text-xs!"
+                      onClick={action}>
+                      Start tour
+                      <Play className="size-3 fill-white" />
+                    </button>
+                  </div>
+                ))}
               </div>
             )}
           </div>

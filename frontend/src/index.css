@@ -107,7 +107,7 @@ button:hover {
 }
 
 /* Overrides the primary colors for support mode elements and messages */
-.help-mode {
+.support-mode {
   --primary: #1045b7;
   --primary-dark: #16399a;
 }
@@ -125,7 +125,7 @@ button:hover {
 }
 
 .chat-theme,
-.help-mode {
+.support-mode {
   transition:
     --primary 200ms ease,
     --primary-dark 200ms ease;

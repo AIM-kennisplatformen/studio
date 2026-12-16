@@ -14,8 +14,7 @@ import {
   setActiveChatSession,
 } from "../../../data/api";
 import {
-  helpModeAtom,
-  helpModeMessagesAtom,
+  supportModeAtom,
   messagesAtom,
   previousTourIdAtom,
   textAtom,
@@ -45,9 +44,10 @@ export default function ChatInput({
   const [text, setText] = useAtom(textAtom);
   const [status, setStatus] = useAtom(textStatusAtom);
   const setMessages = useSetAtom(messagesAtom);
-  const [setPreviousTourId] = useAtom(previousTourIdAtom);
+  const setPreviousTourId = useSetAtom(previousTourIdAtom);
 
-  const [isHelpModeActive, setIsHelpModeActive] = useAtom(helpModeAtom);
+  const [isSupportModeActive, setIsSupportModeActive] =
+    useAtom(supportModeAtom);
 
   const { send } = useChatWebSocket(setStatus, onTitleUpdate);
 
@@ -57,7 +57,7 @@ export default function ChatInput({
     shouldLog.current = true;
 
     setMessages((prev) => [
-      { key: prev.length + 1, value: message, name: "user" },
+      { key: (prev[0]?.key || 0) + 1, value: message, name: "user" },
       ...prev,
     ]);
 
@@ -74,7 +74,7 @@ export default function ChatInput({
         console.error("Error creating new chat session:", err);
         setMessages((prev) => [
           {
-            key: prev.length + 1,
+            key: (prev[0]?.key || 0) + 1,
             value: "Something went wrong. Please try again.",
             name: "ai",
           },
@@ -116,14 +116,14 @@ export default function ChatInput({
     }
   }
 
-  const toggleHelpMode = (active) => {
-    setIsHelpModeActive(active);
+  const toggleSupportMode = (active) => {
+    setIsSupportModeActive(active);
     if (!active) return;
 
     addMessage({
       message:
-        "Welcome to the help mode, ask your questions in the chat to learn about our platform or start a tour from our frequently asked questions:",
-      targetAtom: helpModeMessagesAtom,
+        "Support mode provides you with step-by-step guidance on how to make the most of ChatEP. Choose a tour based on common tasks and features, or ask a question below.",
+      supportModeOnly: true,
       // TODO: replace with the real FAQ tours
       options: [
         {
@@ -143,7 +143,7 @@ export default function ChatInput({
     e.preventDefault();
     if (!text || status !== RESPONSE_STATUS.READY) return;
 
-    if (isHelpModeActive) {
+    if (isSupportModeActive) {
       setStatus(RESPONSE_STATUS.THINKING);
       const selection = await chooseTour(text);
       setStatus(RESPONSE_STATUS.READY);
@@ -172,7 +172,7 @@ export default function ChatInput({
             key: (prev[0]?.key || 0) + 1,
             name: "user",
             value: text,
-            helpMode: true,
+            supportMode: true,
           },
           ...prev,
         ]);
@@ -196,12 +196,12 @@ export default function ChatInput({
           value={text}
           placeholder="Type your message..."
         />
-        {/* .help-mode turns the switch and send button blue, see index.css */}
+        {/* .support-mode turns the switch and send button blue, see index.css */}
         <PromptInputToolbar
-          className={`chat-theme px-2 pb-2 ${isHelpModeActive ? "help-mode" : ""}`}>
+          className={`chat-theme px-2 pb-2 ${isSupportModeActive ? "support-mode" : ""}`}>
           <Toggle
-            checked={isHelpModeActive}
-            onChange={toggleHelpMode}
+            checked={isSupportModeActive}
+            onChange={toggleSupportMode}
             onContent={<CircleQuestionMark className="size-4" />}
             offContent={<BotMessageSquare className="size-4" />}
           />
