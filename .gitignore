@@ -233,5 +233,5 @@ secretspec.toml
 .env.*
 !.env.sample
 
-# Records written by deploy/deploy.sh when run from the repository root
+# Operational deployment records belong in the deployment repository, not Studio.
 /deployment-records/
