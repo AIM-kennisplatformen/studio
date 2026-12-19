@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from src.models.json_value import JsonValue
 
@@ -9,7 +9,7 @@ class Node(BaseModel):
     id: int
     type: str = "unknown"
     title: str
-    attributes: dict[str, JsonValue]  # Additional attributes for the node
+    attributes: dict[str, JsonValue] = Field(default_factory=dict)  # Additional attributes for the node
 
 
 class Edge(BaseModel):
@@ -21,7 +21,7 @@ class Edge(BaseModel):
     labelToSource: str | None
     labelToTarget: str | None
     type: str = "unknown"
-    attributes: dict[str, JsonValue] | None  # Additional attributes for the edge
+    attributes: dict[str, JsonValue] | None = Field(default_factory=dict)  # Additional attributes for the edge
 
 
 class Source(BaseModel):
@@ -61,4 +61,6 @@ class GraphResponse(BaseModel):
     nodes: list[Node] = []
     edges: list[Edge] = []
     selected_subnode: Node | None = None
-    error: str | None
+    # Node the server chose as the centre of this subgraph. None means full graph.
+    focus_node_id: int | None = None
+    error: str | None = None
