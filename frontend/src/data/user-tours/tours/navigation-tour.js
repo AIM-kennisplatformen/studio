@@ -39,6 +39,12 @@ function findNode(label) {
   );
 }
 
+/** The node that is currently selected in the graph */
+function currentNode() {
+  const label = store.get(selectedNodeAtom)?.data?.label;
+  return label ? findNode(label) : null;
+}
+
 function removeAnchor() {
   anchorEl?.remove();
   anchorEl = null;
@@ -193,8 +199,8 @@ function clickNodeStep(label, popover) {
       element: () => findNode(label),
       advanceOn: "click",
       popover: {
-        ...popover,
         instruction: `Click on ${label}`,
+        ...popover,
         side: "bottom",
         align: "center",
         // The user already clicked, so only wait for the graph
@@ -209,7 +215,9 @@ function buildSteps() {
   return [
     clickNodeStep(TARGET_GROUPS, {
       title: "Nodes",
-      description: "Each node represents a document or category of documents.",
+      description:
+        "Each node in the graph represents a topic, document or category of documents.",
+      instruction: `Clicking on a node expands it to show its connections. Try clicking on ${TARGET_GROUPS}!`,
     }),
     {
       element: () => groupAnchor(DOCUMENT_TYPES),
@@ -250,7 +258,7 @@ function buildSteps() {
           title: "Specify the source",
           description:
             "You can further specify the source by selecting one of these nodes.",
-          instruction: "Click on one of the three document types",
+          instruction: "Try selecting one of these three nodes",
           side: "bottom",
           align: "center",
           onNextClick: advanceAfter(waitForGraphToSettle),
@@ -261,11 +269,24 @@ function buildSteps() {
         listen: advanceOnSelection(DOCUMENT_TYPES),
       }
     ),
-    clickNodeStep(TARGET_GROUPS, {
-      title: "Moving between levels",
-      description:
-        "You can navigate to different levels of the graph by clicking on nodes, or by asking a question that expands your search.",
-    }),
+    // Highlights the node the user just chose, which is the new parent node.
+    // Next navigates back to Target groups, as if the user had clicked it.
+    {
+      element: () => currentNode(),
+      popover: {
+        title: "Moving between levels",
+        description:
+          "You can navigate to different levels of the graph by clicking on nodes, or by asking a question that expands your search.",
+        side: "bottom",
+        align: "center",
+        onNextClick: advanceAfter(async () => {
+          const parent = findNode(TARGET_GROUPS);
+          if (!parent) return false;
+          parent.click();
+          await waitForGraphToSettle();
+        }),
+      },
+    },
     {
       element: () => graphAnchor(),
       popover: {

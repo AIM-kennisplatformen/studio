@@ -283,6 +283,17 @@ body .driver-popover-description {
   font-family: inherit;
 }
 
+/* Prefix every instruction with "Tip:", so steps don't have to repeat it.
+   Hidden once the task is done, when driver.js shows its own success text. */
+body
+  :not(.driver-popover-instruction-done)
+  > .driver-popover-instruction
+  .driver-popover-instruction-text::before {
+  content: "Tip: ";
+  font-weight: 700;
+  color: var(--primary);
+}
+
 body .driver-popover-progress-text {
   color: var(--muted-foreground);
 }
