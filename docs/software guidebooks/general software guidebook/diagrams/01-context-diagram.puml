@@ -1,0 +1,15 @@
+@startuml
+!include <C4/C4_Context>
+
+Person(researcher, "Researcher / expert", "Seeks evidence-based knowledge.")
+System(studio, "Studio application", "Interactive graph and AI Q&A.")
+System_Ext(auth, "Authentik", "OAuth identity provider.")
+System_Ext(zotero, "Zotero", "Academic paper metadata.")
+System_Ext(model, "LLM provider", "Ollama, OpenAI, or Nebius.")
+System_Ext(trace, "Langfuse", "LLM observability.")
+Rel(researcher, studio, "Explores the graph and asks questions", "HTTPS, WebSocket")
+Rel(studio, auth, "Authenticates users", "OAuth/OIDC")
+Rel(studio, zotero, "Fetches paper metadata", "REST API")
+Rel(studio, model, "Generates answers", "OpenAI-compatible API")
+Rel(studio, trace, "Sends traces", "REST API")
+@enduml

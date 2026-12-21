@@ -1,0 +1,17 @@
+@startuml
+!include <C4/C4_Container>
+
+Boundary(infrastructure, "Infrastructure", "Docker and Pixi")
+System_Boundary(studio, "Studio") {
+  Container(frontend, "Frontend", "React 19, Vite, Tailwind CSS", "Jotai and React Flow.")
+  Container(backend, "Backend", "FastAPI, python-socketio", "Authlib and httpx.")
+  Container(worker, "LLM worker", "FastAPI, LangChain", "mcp-use and Langfuse.")
+  Container(mcp, "MCP server", "FastMCP", "pyzotero and qdrant-client.")
+  ContainerDb(qdrant, "Qdrant", "Vector database")
+}
+Rel_D(infrastructure, studio, "Runs the stack")
+Rel_R(frontend, backend, "Calls")
+Rel_D(backend, worker, "Requests inference")
+Rel_L(worker, mcp, "Calls tools")
+Rel_D(mcp, qdrant, "Searches vectors")
+@enduml
