@@ -1,0 +1,26 @@
+@startuml
+!include <C4/C4_Sequence>
+
+Person(user, "First-time user")
+System(studio, "Studio")
+System_Ext(auth, "Authentik")
+
+group Login
+  Rel(user, studio, "Navigate to the app (3/5)")
+  Rel(studio, auth, "Redirect to Authentik (5/5)")
+  Rel(user, auth, "Enter credentials (3/5)")
+  Rel(auth, studio, "Redirect back (5/5)")
+end
+group Explore
+  Rel(user, studio, "View the knowledge graph (5/5)")
+  Rel(user, user, "Read node labels (4/5)")
+  Rel(user, studio, "Click on nodes (5/5)")
+end
+group Ask questions
+  Rel(user, studio, "Type the first question (5/5)")
+  Rel(user, user, "Wait for the response (3/5)")
+  Rel(user, user, "Read the AI answer (5/5)")
+  Rel(user, studio, "Navigate to a subnode (5/5)")
+  Rel(studio, user, "Show an instant answer (5/5)")
+end
+@enduml

@@ -1,0 +1,18 @@
+@startuml
+!include <C4/C4_Component>
+
+Container_Boundary(frontend, "Frontend SPA") {
+  Component(app, "App", "React", "Root component and layout.")
+  Component(chat, "Chat", "React", "Chat messages and input.")
+  Component(graph, "Graph", "React", "Knowledge graph visualization.")
+  Component(atoms, "Atoms", "Jotai", "Shared state.")
+  Component(socket, "WebSocket hook", "React", "Socket.IO connection.")
+  Component(ui, "UI components", "shadcn/ui", "Reusable UI primitives.")
+}
+Rel(app, chat, "Renders")
+Rel(app, graph, "Renders")
+Rel(chat, atoms, "Reads and writes state")
+Rel(graph, atoms, "Reads state")
+Rel(chat, socket, "Sends messages")
+Rel(chat, ui, "Uses")
+@enduml

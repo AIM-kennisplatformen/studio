@@ -1,0 +1,13 @@
+@startuml
+!include <C4/C4_Component>
+
+Container_Boundary(mcp, "MCP server") {
+  Component(main, "Main", "FastMCP", "MCP server entry point.")
+  Component(search, "Paper search tool", "MCP tool", "get_literature_supported_knowledge")
+  Component(qdrant, "Qdrant source", "Python", "Vector similarity search.")
+  Component(zotero, "Zotero source", "Python", "Bibliography metadata.")
+}
+Rel(main, search, "Exposes")
+Rel(search, qdrant, "Queries vectors")
+Rel(search, zotero, "Fetches metadata")
+@enduml

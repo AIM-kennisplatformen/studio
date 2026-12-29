@@ -1,0 +1,17 @@
+@startuml
+!include <C4/C4_Sequence>
+
+AddRelTag("return", $lineStyle=DashedLine())
+
+Container(Client, "Client", "React")
+Component(Server, "Socket.IO server", "python-socketio")
+
+Rel(Client, Server, "connect (with session cookie)")
+Rel(Server, Client, "connected", $tags="return")
+Rel(Client, Server, "send_message {message: <U+0022>...<U+0022>}")
+loop Streaming
+  Rel(Server, Client, "event {type, data, timestamp}", $tags="return")
+  Rel(Server, Client, "message {role: <U+0022>chatbot<U+0022>, content: <U+0022>...<U+0022>}", $tags="return")
+end
+Rel(Server, Client, "done {full_response: <U+0022>...<U+0022>}", $tags="return")
+@enduml

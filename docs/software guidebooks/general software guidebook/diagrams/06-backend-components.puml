@@ -1,0 +1,22 @@
+@startuml
+!include <C4/C4_Component>
+
+Container_Boundary(backend, "Backend API") {
+  Component(app, "Main app", "FastAPI", "Application entry point and middleware.")
+  Component(auth, "Auth router", "FastAPI router", "Login, callback, and logout.")
+  Component(chat, "Chat router", "FastAPI router", "Chat utilities.")
+  Component(graph, "Graph router", "FastAPI router", "Knowledge graph context API.")
+  Component(assets, "Assets router", "FastAPI router", "Serves frontend assets.")
+  Component(socket, "Socket.IO server", "python-socketio", "Real-time chat.")
+  Component(loader, "Graph loader", "Python", "Loads the graph from JSON.")
+  Component(config, "Configuration", "Python", "Reads environment variables.")
+}
+Rel(app, auth, "Includes")
+Rel(app, chat, "Includes")
+Rel(app, graph, "Includes")
+Rel(app, assets, "Includes")
+Rel(app, socket, "Mounts at /socket.io")
+Rel(app, loader, "Loads at startup")
+Rel(chat, socket, "Registers handlers")
+Rel(auth, config, "Reads OAuth settings")
+@enduml

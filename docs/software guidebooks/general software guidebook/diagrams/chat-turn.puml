@@ -1,0 +1,34 @@
+@startuml
+!include <C4/C4_Sequence>
+
+title Root chat turn
+
+AddRelTag("return", $lineStyle=DashedLine())
+
+Container(Browser, "Browser UI", "React")
+Container(API, "Backend", "FastAPI, MCP agent")
+ContainerDb(Pg, "PostgreSQL", "PostgreSQL")
+ContainerDb(Redis, "Redis", "Redis")
+System_Ext(Model, "Model provider")
+System_Ext(MCP, "Literature MCP")
+
+note over Browser: This browser holds the primary socket.
+Rel(Browser, API, "send_message via frontend proxy")
+Rel(API, Pg, "Resolve session and read prior messages")
+Rel(API, Pg, "Insert user message")
+Rel(API, Redis, "Append user message")
+Rel(API, Pg, "Increment message count")
+Rel(API, Model, "Prompt with question and history")
+Rel(Model, API, "Request literature tool call", $tags="return")
+Rel(API, MCP, "search_literature")
+Rel(MCP, API, "Retrieved passages and references", $tags="return")
+Rel(API, Model, "Supply tool results")
+loop As answer text arrives
+  Rel(Model, API, "Answer chunk", $tags="return")
+  Rel(API, Browser, "message", $tags="return")
+end
+Rel(API, Pg, "Insert assembled answer")
+Rel(API, Redis, "Append answer")
+Rel(API, Pg, "Increment message count")
+Rel(API, Browser, "done", $tags="return")
+@enduml

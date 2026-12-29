@@ -1,0 +1,24 @@
+@startuml
+!include <C4/C4_Deployment>
+
+LAYOUT_TOP_DOWN()
+
+Person(user, "Studio user", "Web browser")
+
+Deployment_Node(host, "Release host", "Single Docker host") {
+  Container(proxy, "Host reverse proxy", "Caddy", "Terminates HTTPS and preserves /chatep/.")
+
+  Deployment_Node(compose, "Docker Compose network", "Docker") {
+    Container(frontend, "frontend", "Nginx", "Serves Studio and proxies API and Socket.IO traffic.")
+    Container(backend, "backend", "FastAPI", "Runs the Studio API.")
+    ContainerDb(redis, "redis", "Redis", "Expiring chat history.")
+    ContainerDb(postgres, "studio_postgres", "PostgreSQL", "Durable chat data.")
+  }
+}
+
+Rel_D(user, proxy, "Opens /chatep/", "HTTPS 443")
+Rel_L(proxy, frontend, "Forwards /chatep/", "127.0.0.1:10090")
+Rel_D(frontend, backend, "Forwards requests and socket traffic", "backend:10090")
+Rel_D(backend, redis, "Reads and writes chat history", "redis:6379")
+Rel_D(backend, postgres, "Reads and writes chat data", "studio_postgres:5432")
+@enduml

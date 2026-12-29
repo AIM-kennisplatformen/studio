@@ -1,0 +1,22 @@
+@startuml
+!include <C4/C4_Sequence>
+
+AddRelTag("return", $lineStyle=DashedLine())
+
+Person(User, "User")
+Container(Frontend, "Frontend", "React")
+Container(Backend, "Backend", "FastAPI")
+System_Ext(Authentik, "Authentik")
+
+Rel(User, Frontend, "Click login")
+Rel(Frontend, Backend, "GET /auth/login")
+Rel(Backend, Authentik, "Redirect browser to authorize")
+Rel(Authentik, User, "Login form", $tags="return")
+Rel(User, Authentik, "Enter credentials")
+Rel(Authentik, Backend, "Redirect browser to callback with code", $tags="return")
+Rel(Backend, Authentik, "Exchange code for token")
+Rel(Authentik, Backend, "Access token and user information", $tags="return")
+Rel(Backend, Backend, "Store user in session")
+Rel(Backend, Frontend, "Redirect to /app", $tags="return")
+Rel(Frontend, User, "Show application", $tags="return")
+@enduml

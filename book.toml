@@ -1,0 +1,13 @@
+[book]
+title = "Studio Software Guidebook"
+description = "Product and architecture guide for Studio"
+src = "docs/software guidebooks/general software guidebook"
+language = "en"
+
+[build]
+build-dir = "book"
+create-missing = false
+
+[preprocessor.plantuml]
+plantuml-cmd = "plantuml"
+fail-on-error = true

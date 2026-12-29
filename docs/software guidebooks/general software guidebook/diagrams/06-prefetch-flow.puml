@@ -1,0 +1,28 @@
+@startuml
+!include <C4/C4_Sequence>
+
+AddRelTag("return", $lineStyle=DashedLine())
+
+Person(User, "User")
+Container(Backend, "Backend", "FastAPI")
+Container(Worker, "LLM worker", "FastAPI")
+Component(Cache, "Answer cache", "In memory")
+
+Rel(User, Backend, "Ask question at root node")
+Rel(Backend, Worker, "/ask_stream (root)")
+Rel(Worker, Backend, "Response", $tags="return")
+Rel(Backend, User, "Show answer", $tags="return")
+par Best practices
+  Rel(Backend, Worker, "/ask (Best practices)")
+else Target groups
+  Rel(Backend, Worker, "/ask (Target groups)")
+else Strategic overview
+  Rel(Backend, Worker, "/ask (Strategic overview)")
+end
+Rel(Worker, Backend, "Generated answers", $tags="return")
+Rel(Backend, Cache, "Store prefetched answers")
+Rel(User, Backend, "Click <U+0022>Best practices<U+0022>")
+Rel(Backend, Cache, "Get prefetched answer")
+Rel(Cache, Backend, "Cached response", $tags="return")
+Rel(Backend, User, "Show instant answer", $tags="return")
+@enduml

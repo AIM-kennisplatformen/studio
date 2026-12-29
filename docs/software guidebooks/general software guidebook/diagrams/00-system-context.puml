@@ -1,0 +1,17 @@
+@startuml
+!include <C4/C4_Context>
+
+LAYOUT_LEFT_RIGHT()
+
+Person(researcher, "Researcher", "Domain expert.")
+System(studio, "Studio", "Knowledge graph and AI Q&A.")
+System_Ext(auth, "Authentik", "OAuth identity provider.")
+System_Ext(zotero, "Zotero", "Academic paper metadata.")
+System_Ext(model, "LLM provider", "AI inference.")
+System_Ext(trace, "Langfuse", "LLM observability.")
+Rel(researcher, studio, "Uses", "")
+Rel(studio, auth, "Authentication", "OAuth/OIDC")
+Rel(studio, zotero, "Papers", "REST API")
+Rel(studio, model, "Inference", "OpenAI-compatible API")
+Rel(studio, trace, "Traces", "REST API")
+@enduml

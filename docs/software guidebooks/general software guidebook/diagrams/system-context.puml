@@ -1,0 +1,16 @@
+@startuml
+!include <C4/C4_Context>
+
+LAYOUT_LEFT_RIGHT()
+Person(user, "Studio user", "Explores the knowledge graph and asks questions.")
+System(studio, "Studio", "Interactive graph and literature chat.")
+System_Ext(auth, "Authentik", "Identity provider.")
+System_Ext(mcp, "Literature MCP service", "Searches for evidence.")
+System_Ext(model, "Model provider", "OpenAI-compatible endpoint.")
+System_Ext(trace, "Langfuse", "Tracing and UI events.")
+Rel(user, studio, "Explores the graph and asks questions", "HTTPS, Socket.IO")
+Rel(studio, auth, "Authenticates users", "OAuth/OIDC")
+Rel(studio, mcp, "Retrieves literature", "MCP")
+Rel(studio, model, "Generates answers and titles", "OpenAI-compatible API")
+Rel(studio, trace, "Sends traces and UI events when configured")
+@enduml
