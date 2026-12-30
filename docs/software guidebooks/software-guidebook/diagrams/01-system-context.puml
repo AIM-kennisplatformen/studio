@@ -1,0 +1,28 @@
+@startuml 01-system-context
+!include <C4/C4_Context>
+
+title System Context - Studio
+
+Person(user, "Non-expert user", "Signs in, explores the topic graph and asks questions without domain expertise")
+Person(curator, "Curator", "Selected domain expert who maintains the document collection")
+
+System(studio, "Studio", "Chat and topic graph for exploring curated expert knowledge. Users see the name ChatEP")
+
+System_Ext(literature, "Literature Platform", "Upload application, ingestion and search over the curated documents. Holds TypeDB, Qdrant and the literature MCP server")
+System_Ext(idp, "Identity Provider", "Authentik. Confirms who the user is")
+System_Ext(model, "Model Provider", "Any OpenAI-compatible chat API. Writes the answers")
+System_Ext(langfuse, "Langfuse", "Stores traces and interaction events")
+System_Ext(survey, "Feedback Survey", "Microsoft Forms page")
+
+Rel(user, studio, "Explores the graph and asks questions", "HTTPS, browser")
+Rel(user, idp, "Signs in at", "Browser redirect")
+Rel(curator, literature, "Uploads documents and corrects their details in", "Web upload application")
+
+Rel(studio, idp, "Confirms the user's identity with", "OpenID Connect")
+Rel(studio, literature, "Searches the documents for evidence", "MCP over HTTPS, tool search_literature")
+Rel(studio, model, "Sends the question and evidence, streams the answer back", "OpenAI-compatible API over HTTPS")
+Rel(studio, langfuse, "Sends traces and interaction events to", "Langfuse SDK over HTTPS")
+Rel(studio, survey, "Links the user to", "Opens in a new browser tab")
+
+SHOW_LEGEND()
+@enduml

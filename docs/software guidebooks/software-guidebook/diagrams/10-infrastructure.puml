@@ -1,0 +1,45 @@
+@startuml 10-infrastructure
+!include <C4/C4_Deployment>
+
+LAYOUT_TOP_DOWN()
+
+title Deployment - Studio in one release environment (staging or production)
+
+Deployment_Node(device, "User's device", "Web browser") {
+  Container(web_app, "Web App", "React", "Single-page application")
+}
+
+Deployment_Node(vm, "Virtual machine", "Linux, one per environment, no replica") {
+  Deployment_Node(caddy, "Caddy", "Reverse proxy on the host") {
+    Container(caddy_routes, "Routes by path prefix", "Caddyfile", "Terminates TLS and routes /chatep, /upload and /mcp")
+  }
+
+  Deployment_Node(studio_project, "Docker Compose project studio", "compose.release.yaml") {
+    Container(web_server, "Web Server", "Nginx", "Compose service frontend")
+    Container(backend, "Backend", "Python, FastAPI, Socket.IO", "Compose service backend, one process")
+    ContainerDb(chat_db, "Chat Database", "PostgreSQL", "Compose service studio_postgres, named volume")
+    ContainerDb(message_copy, "Message Copy", "Redis", "Compose service redis, no volume declared")
+  }
+
+  Deployment_Node(lit_project, "Literature Platform stack", "Its own Docker Compose project") {
+    System_Ext(literature, "Literature Platform", "Upload application, ingestion, TypeDB, Qdrant and the literature MCP server")
+  }
+}
+
+System_Ext(idp, "Identity Provider", "Authentik, OpenID Connect")
+System_Ext(model, "Model Provider", "OpenAI-compatible chat API")
+System_Ext(langfuse, "Langfuse", "Traces and interaction events")
+
+Rel(web_app, caddy_routes, "Loads the page, calls the API, streams answers", "HTTPS, WebSocket")
+Rel(caddy_routes, web_server, "Passes /chatep", "HTTP, loopback 10090")
+Rel(caddy_routes, literature, "Passes /upload and /mcp", "HTTP, loopback")
+Rel(web_server, backend, "Proxies /chatep/api", "HTTP, WebSocket")
+Rel(backend, chat_db, "Reads and writes sessions", "SQL")
+Rel(backend, message_copy, "Writes copies of messages", "Redis protocol")
+Rel_R(backend, literature, "Searches literature", "MCP over HTTP")
+Rel(backend, idp, "Signs users in", "OpenID Connect")
+Rel(backend, model, "Sends prompts", "HTTPS")
+Rel(backend, langfuse, "Sends traces and events", "HTTPS")
+
+SHOW_LEGEND()
+@enduml

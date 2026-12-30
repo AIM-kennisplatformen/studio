@@ -1,0 +1,49 @@
+@startuml 06-components-web-app
+!include <C4/C4_Component>
+
+title Component - Web App
+
+LAYOUT_TOP_DOWN()
+
+AddRelTag("state", $lineStyle = DashedLine(), $lineColor = "#707070", $textColor = "#707070")
+
+Container_Boundary(web_app, "Web App") {
+  Component(wa_app_shell, "App Shell", "React, main.jsx, App.jsx", "Checks sign-in before anything mounts. Splits the screen into graph and chat. Fetches the focus graph.")
+  Component(wa_graph_view, "Graph View", "React Flow, Cytoscape dagre", "Draws the one-hop neighbourhood of the selected node. A click selects the node.")
+  Component(wa_chat_window, "Chat Window", "React", "Chat header, session overview, switch, rename, delete, menu and log out.")
+  Component(wa_conversation, "Conversation", "React", "Message list, prompt box, lazy session creation, restore, copy, thumbs, turn logging.")
+  Component(wa_settings_panel, "Settings Panel", "React", "Settings drawer with two working settings, and the Give feedback button.")
+  Component(wa_rich_text, "Rich Text Rendering", "react-markdown, KaTeX, vendored AI-element kit", "Renders markdown, maths and code in answers. Does not handle citations.")
+  Component(wa_server_gateway, "Server Gateway", "fetch, socket.io-client", "The only code that talks to the Backend after start-up. REST wrappers, and the socket hook with its status machine.")
+  Component(wa_client_state, "Client State", "Jotai atoms", "Messages, status, selected node, refetch trigger, and the emit functions the socket hook publishes.")
+}
+
+Container(backend, "Backend", "Python, FastAPI, Socket.IO", "Sign-in, chat turns, sessions, focus graph")
+System_Ext(survey, "Feedback Survey", "Microsoft Forms page")
+
+Rel_D(wa_app_shell, wa_graph_view, "Renders, passes the graph")
+Rel_D(wa_app_shell, wa_chat_window, "Renders")
+Rel_D(wa_chat_window, wa_conversation, "Renders in chat view")
+Rel_R(wa_chat_window, wa_settings_panel, "Opens")
+Rel_R(wa_conversation, wa_rich_text, "Renders answers")
+
+Rel_D(wa_app_shell, wa_server_gateway, "Fetches the focus graph")
+Rel_D(wa_chat_window, wa_server_gateway, "Lists, renames, deletes sessions; logs out")
+Rel_D(wa_conversation, wa_server_gateway, "Creates and restores sessions, sends messages, logs events")
+Rel_D(wa_settings_panel, wa_server_gateway, "Reads and writes settings")
+
+Rel_D(wa_graph_view, wa_client_state, "Writes the selection, calls the select-node emitter", $tags="state")
+Rel_D(wa_conversation, wa_client_state, "Reads and writes messages and status", $tags="state")
+Rel_D(wa_settings_panel, wa_client_state, "Writes the title-notice switch", $tags="state")
+Rel_L(wa_server_gateway, wa_client_state, "Writes tokens and status, bumps the refetch trigger", $tags="state")
+
+Rel_R(wa_server_gateway, backend, "REST calls and Socket.IO events", "JSON/HTTP, Socket.IO on /chatep/api")
+Rel_R(wa_app_shell, backend, "Checks sign-in (GET /me), redirects to login", "HTTP")
+Rel_R(wa_settings_panel, survey, "Opens the form in a new tab", "Browser link")
+
+Lay_R(wa_chat_window, wa_graph_view)
+Lay_D(wa_graph_view, wa_client_state)
+Lay_D(wa_conversation, wa_server_gateway)
+
+SHOW_LEGEND()
+@enduml

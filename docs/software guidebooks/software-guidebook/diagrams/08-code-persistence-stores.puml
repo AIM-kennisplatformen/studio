@@ -1,0 +1,96 @@
+@startuml 08-code-persistence-stores
+title Code - Persistence Stores (Backend)
+
+hide circle
+skinparam shadowing false
+skinparam ranksep 50
+skinparam nodesep 40
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+  ArrowColor #444444
+}
+skinparam package {
+  BorderColor #888888
+}
+skinparam note {
+  BackgroundColor #FFFBE6
+  BorderColor #999999
+}
+
+package "stores/postgres.py" as pk_pg <<Python module>> {
+  class PostgresStore {
+    pool : asyncpg.Pool | None
+    async connect(config: PostgresConfig) : None
+    async close() : None
+    async _init_schema() : None
+    async create_session(user_id, name="New session", title_type="dynamic") : Session
+    async list_sessions(user_id) : list[Session]
+    async get_latest_session(user_id) : Session | None
+    async get_session(user_id, session_id) : Session | None
+    async delete_session(user_id, session_id) : bool
+    async update_session_name(user_id, session_id, name,\n    current_name="New session") : Session | None
+    async update_session_meta(user_id, session_id, name=None, title_type=None,\n    title_overwritten=None, last_title_message_count=None) : Session | None
+    async add_message(user_id, session_id, role, content) : SessionMessage
+    async list_messages(user_id, session_id, limit=0) : list[SessionMessage]
+    async increment_message_count(user_id, session_id) : None
+    async backfill_message_counts() : int  (no caller)
+  }
+  object "postgres_store" as pg_inst <<module singleton>>
+}
+
+package "stores/abstract_store.py" as pk_abs <<Python module>> {
+  abstract class "AbstractStore[ConfigT]" as AbstractStore {
+    _connected : bool
+    async connect(config: ConfigT) : None  idempotent
+    async close() : None
+    {abstract} async _connect_impl(config) : None
+    {abstract} async _close_impl() : None
+    {abstract} async store_message(session_id: str, message: ChatMessage) : None
+    {abstract} async get_history(session_id: str, limit=0) : list[ChatMessage]
+    _ensure_connected() : None
+  }
+}
+
+package "stores/redis.py" as pk_rd <<Python module>> {
+  class RedisStore {
+    redis : Redis | None
+    expiration_time : int | None
+    _key(session_id) : str  "chat_history:<id>"
+    async store_message(session_id, message) : None  RPUSH + EXPIRE
+    async get_history(session_id, limit=0) : list[ChatMessage]  (no caller)
+  }
+  object "redis_store" as rd_inst <<module singleton>>
+}
+
+package "models/" as pk_models <<Python package>> {
+  class "Session, SessionMessage" as SessionModels <<pydantic, models/session.py>>
+  class ChatMessage <<dataclass, models/chat_message.py>> {
+    role : "user" | "assistant" | "system"
+    message : str
+    timestamp : float
+  }
+}
+
+AbstractStore <|-- RedisStore
+pk_abs -[hidden]r- pk_pg
+pg_inst ..> PostgresStore : instance of
+rd_inst ..> RedisStore : instance of
+PostgresStore ..> SessionModels : returns
+RedisStore ..> ChatMessage : stores
+AbstractStore ..> ChatMessage
+
+note bottom of PostgresStore
+  Does not extend AbstractStore.
+  Every session and message method takes user_id
+  and filters on it.
+  Schema is created in _init_schema on every start.
+end note
+
+note bottom of RedisStore
+  chat_history:<session id> is a Redis list.
+  Written on every message, never read.
+  A failed write aborts the chat turn.
+end note
+@enduml

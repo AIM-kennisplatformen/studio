@@ -1,0 +1,45 @@
+@startuml 06-containers
+!include <C4/C4_Container>
+
+title Container - Studio
+
+LAYOUT_TOP_DOWN()
+
+Person(user, "Non-expert user", "Signs in, explores the focus graph, asks questions")
+
+System_Boundary(studio, "Studio (product name ChatEP)") {
+  Container(web_server, "Web Server", "Nginx", "Serves the Web App under /chatep/ and proxies /chatep/api to the Backend. Vite does both in development.")
+  Container(web_app, "Web App", "React 19, Vite, JavaScript", "Runs in the browser. Shows the focus graph and the chat, and keeps all screen state.")
+  Container(backend, "Backend", "Python, FastAPI, Socket.IO", "One process. Signs users in, runs each chat turn, calls the model and the literature tool, keeps per-user state in memory.")
+  ContainerDb(chat_db, "Chat Database", "PostgreSQL", "Chat sessions and messages. The authoritative history.")
+  ContainerDb(message_copy, "Message Copy", "Redis", "Expiring copy of every message. Written, never read.")
+}
+
+System_Ext(idp, "Identity Provider", "Authentik, OpenID Connect")
+System_Ext(model, "Model Provider", "OpenAI-compatible chat API")
+System_Ext(literature, "Literature Platform", "Literature MCP server (tool search_literature) over the curated corpus")
+System_Ext(langfuse, "Langfuse", "Stores traces and interaction events")
+System_Ext(survey, "Feedback Survey", "Microsoft Forms page")
+
+Rel_D(user, web_app, "Explores the graph and asks questions")
+Rel_R(web_server, web_app, "Delivers to the browser", "HTTP, static files")
+Rel_L(web_app, web_server, "Calls the API and holds a socket", "JSON/HTTP, Socket.IO on /chatep/api")
+Rel_D(web_server, backend, "Proxies /chatep/api", "HTTP, WebSocket")
+Rel_R(web_app, survey, "Opens the feedback form in a new tab", "Browser link")
+
+Rel_D(backend, idp, "Redirects the browser to sign in and out, exchanges the login code for user claims", "OIDC, HTTPS")
+Rel_D(backend, model, "Streams answers, generates titles", "OpenAI-style HTTPS API")
+Rel_D(backend, literature, "Searches passages (agent tool call)", "MCP over HTTPS")
+Rel_D(backend, langfuse, "Sends traces and events", "Langfuse SDK, HTTPS")
+Rel_R(backend, chat_db, "Reads history, stores messages and sessions", "SQL, asyncpg")
+Rel_R(backend, message_copy, "Appends a copy of each message", "Redis protocol")
+
+Lay_R(web_app, web_server)
+Lay_D(chat_db, message_copy)
+Lay_R(idp, model)
+Lay_R(model, literature)
+Lay_R(literature, langfuse)
+Lay_R(langfuse, survey)
+
+SHOW_LEGEND()
+@enduml

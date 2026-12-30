@@ -1,0 +1,67 @@
+@startuml 08-sequence-chat-turn
+title Sequence - one chat turn without a focus (Backend)
+
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam note {
+  BackgroundColor #FFFBE6
+  BorderColor #999999
+}
+autonumber "<b>0"
+
+participant "Web App" as wa
+box "Backend" #F7F7F7
+  participant "Chat Turn\n(send_message)" as ct
+  participant "Session Management" as sm
+  participant "Prompt Policy" as pp
+  participant "Agent Runtime" as ar
+  participant "Socket Gateway" as sg
+  participant "Title Generation" as tg
+end box
+participant "Chat Database" as db
+participant "Message Copy" as mc
+participant "Model Provider" as mp
+participant "Literature Platform" as lp
+
+wa -> ct : send_message {message, selected_node_id}\nSocket.IO, no session id
+ct -> sm : get_active_session_id(user_id)
+sm --> ct : id held in memory, if any
+ct -> db : get_session, else the latest session, else create one
+db --> ct : active session
+ct -> db : list_messages(limit = CHAT_HISTORY_LIMIT)
+db --> ct : earlier messages, oldest first
+note right of ct : History is read before the new\nquestion is stored, so it excludes it.
+ct -> db : add_message("user", question)
+ct -> mc : RPUSH + EXPIRE
+ct -> db : increment_message_count
+note right of mc : A failure here ends the handler.\nNo answer, no done, no error event.
+ct -> ct : _resolve_selected_subnode\n(root: no persona or kind filter)
+ct -> pp : root_question_prompt(question, history_text)
+pp --> ct : prompt text with citation rules
+ct -> ar : stream_agent_events(prompt)
+
+loop until the model stops, at most 30 steps
+  ar -> mp : chat completion, streamed
+  mp --> ar : tokens, or a search_literature tool call
+  opt tool call
+    ar -> lp : search_literature (MCP)
+    lp --> ar : passages with ieee_reference
+  end
+  ar --> ct : event {type, data}
+  ct -> sg : push_chat_message_stream
+  sg --> wa : "message" token or "event"\nto the user's latest socket only
+end
+
+ct -> db : add_message("ai", full_response)
+ct -> mc : RPUSH + EXPIRE
+ct -> db : increment_message_count
+ct -> tg : _maybe_generate_title
+tg --> ct : returns at once, the title runs as a separate task
+ct -> sg : push_chat_message_stream("done")
+sg --> wa : "done" {full_response}
+
+note over tg, mp : The title task runs on its own. Its order against "done" is not fixed.
+tg -> mp : title prompt (first answer, or every 20 messages)
+tg -> db : update_session_name
+tg --> wa : "session_title_updated"\nto every socket of the user
+@enduml

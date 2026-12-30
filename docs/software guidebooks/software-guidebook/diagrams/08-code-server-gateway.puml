@@ -1,0 +1,96 @@
+@startuml 08-code-server-gateway
+title Code - Server Gateway (Web App)
+
+hide circle
+skinparam shadowing false
+skinparam ranksep 60
+skinparam nodesep 40
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+  ArrowColor #444444
+}
+skinparam package {
+  BorderColor #888888
+}
+skinparam note {
+  BackgroundColor #FFFBE6
+  BorderColor #999999
+}
+
+package "Server Gateway" {
+  class "data/api.js" as api_js <<JavaScript module>> {
+    BACKEND_BASE_URL : string
+    newSession() : session | null
+    getChatSessions() : list
+    getChatSessionDetails(sessionId) : detail | null
+    setActiveChatSession(sessionId) : void
+    updateSession(sessionId, data) : session | null
+    deleteSession(sessionId) : boolean
+    getSettings() : settings
+    updateSettings(dynamic_title) : boolean
+    logEvent(name, metadata) : void
+    logResponseFeedback(key, feedback) : message | null
+    logOut() : navigates away
+  }
+
+  class "data/graphResponse.js" as graph_js <<JavaScript module>> {
+    fetchGraphAnswer() : {nodes, edges, selected_subnode}
+  }
+
+  class "data/chatWebsocket.js" as ws_js <<JavaScript module>> {
+    useChatWebSocket(setStatus, onTitleUpdate) : {send}
+    --
+    socketRef
+    streamingKeyRef
+    chatModelStartCountRef
+    pendingRevertRef
+    --
+    send(msg) : emits send_message
+    handlers: message, event, done,\n    session_title_updated, disconnect
+  }
+}
+
+class "lib/atoms.js" as atoms <<JavaScript module, Client State>> {
+  messagesAtom  (newest first)
+  textStatusAtom  (ready, thinking, streaming)
+  lastDoneMessageKeyAtom
+  graphRefetchTriggerAtom
+  selectNodeEmitAtom  (a function, set by the hook)
+  revertTitleEmitAtom  (a function, set by the hook)
+  showTitleNotificationsAtom
+  selectedNodeAtom
+}
+
+class "REST under /chatep/api" as rest <<Backend interface>>
+class "Socket.IO at /chatep/api/socket.io" as sio <<Backend interface>>
+
+graph_js ..> api_js : BACKEND_BASE_URL
+api_js ..> rest : fetch, credentials include
+graph_js ..> rest : GET /graph
+ws_js ..> sio : emits send_message,\nselect_node, session_title_revert
+ws_js ..> atoms : writes messages and status,\npublishes the two emit functions
+
+api_js -[hidden]r- ws_js
+rest -[hidden]r- sio
+
+note bottom of api_js
+  Every wrapper catches errors and returns
+  a fallback. No toast, only console output.
+end note
+
+note bottom of ws_js
+  ChatInput.jsx calls the hook, so the socket lives
+  as long as ChatInput is mounted. The second
+  on_chat_model_start event moves thinking to
+  streaming. session_title_candidate has no handler.
+end note
+
+note top of atoms
+  Graph.jsx calls selectNodeEmitAtom.
+  Messages.jsx calls revertTitleEmitAtom.
+  App.jsx calls fetchGraphAnswer and refetches
+  when graphRefetchTriggerAtom changes.
+end note
+@enduml

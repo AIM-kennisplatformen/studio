@@ -1,0 +1,57 @@
+@startuml 02-domain
+title Domain model - concepts users and curators work with
+
+hide empty members
+hide circle
+left to right direction
+skinparam shadowing false
+skinparam ranksep 60
+skinparam nodesep 30
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+  ArrowColor #444444
+}
+skinparam stereotypeCBackgroundColor #FFFFFF
+skinparam package {
+  BorderColor #888888
+}
+
+class "Non-expert user" as d_user <<person>>
+class "Curator" as d_curator <<person>>
+
+package "In Studio" {
+  class "Chat session" as d_session
+  class "Question" as d_question
+  class "Answer" as d_answer
+  class "Focus" as d_focus
+  class "Focus graph" as d_fgraph
+}
+
+package "In the Literature Platform" {
+  class "Corpus" as d_corpus
+  class "Document" as d_doc
+  class "Passage" as d_passage
+  class "Reference" as d_ref
+}
+
+class "Persona" as d_persona
+class "Literature kind" as d_kind
+
+d_user "1" -- "0..*" d_session : owns
+d_session "1" *-- "0..*" d_question : holds
+d_question "1" -- "0..*" d_answer : gets
+d_question "0..*" -- "0..1" d_focus : narrowed by
+d_fgraph "1" o-- "13" d_focus : offers
+d_focus "0..*" -- "0..1" d_persona : names
+d_focus "0..*" -- "0..1" d_kind : names
+
+d_answer "0..*" -- "0..*" d_passage : written from
+d_answer "0..*" -- "0..*" d_ref : cites
+d_corpus "1" o-- "0..*" d_doc : contains
+d_doc "1" *-- "1..*" d_passage : split into
+d_doc "1" -- "1" d_ref : cited as
+d_doc "0..*" -- "0..*" d_persona : tagged with
+d_doc "0..*" -- "0..1" d_kind : classed as
+d_curator "1..*" -- "1" d_corpus : maintains
+@enduml

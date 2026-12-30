@@ -1,0 +1,69 @@
+@startuml 06-components-backend
+!include <C4/C4_Component>
+
+title Component - Backend
+
+LAYOUT_TOP_DOWN()
+skinparam nodesep 25
+skinparam ranksep 45
+
+AddRelTag("minor", $lineStyle = DashedLine(), $lineColor = "#707070", $textColor = "#707070")
+
+Container(web_app, "Web App", "React SPA", "Runs in the browser")
+System_Ext(idp, "Identity Provider", "Authentik, OpenID Connect")
+
+Container_Boundary(backend, "Backend") {
+  Component(be_sign_in, "Sign-in", "FastAPI router, Authlib", "OpenID Connect login, callback, logout and /me. Stores the user claims in the signed session cookie.")
+  Component(be_socket_gateway, "Socket Gateway", "python-socketio", "Accepts sockets, checks the cookie at connect, tracks which socket belongs to which user, pushes events to the browser.")
+  Component(be_session_management, "Session Management", "FastAPI routers", "Create, list, read, rename, activate and delete chat sessions. Dynamic-title setting. Holds the active session per user.")
+  Component(be_graph_catalogue, "Graph Catalogue", "FastAPI router, Pydantic", "Loads the focus graph from a checked-in JSON file at start-up and serves it.")
+  Component(be_interaction_log, "Interaction Log", "Langfuse SDK, FastAPI router", "Opens a trace for each socket. Records interface events posted by the Web App.")
+  Component(be_chat_turn, "Chat Turn", "python-socketio handlers", "Runs one question: finds the session, loads history, stores messages, applies the focus, streams the answer.")
+  Component(be_title_generation, "Title Generation", "asyncio tasks, LangChain", "Names a session after its first answer and again every 20 messages. Accept, reject and revert handlers.")
+  Component(be_prompt_policy, "Prompt Policy", "Python functions", "Builds the prompt text. Maps focus nodes to persona and literature-kind filters. Holds the citation rules.")
+  Component(be_agent_runtime, "Agent Runtime", "mcp-use, LangChain", "Builds a model-and-tools agent for each call and turns its events into tokens.")
+  Component(be_persistence_stores, "Persistence Stores", "asyncpg, redis-py", "The only code that touches the two stores.")
+}
+
+ContainerDb(chat_db, "Chat Database", "PostgreSQL", "Sessions and messages")
+ContainerDb(message_copy, "Message Copy", "Redis", "Expiring message copy")
+System_Ext(model, "Model Provider", "OpenAI-compatible chat API")
+System_Ext(literature, "Literature Platform", "MCP tool search_literature")
+System_Ext(langfuse, "Langfuse", "Traces and events")
+
+Rel(web_app, be_sign_in, "Signs in and out", "HTTP")
+Rel(web_app, be_socket_gateway, "Sends questions and focus", "Socket.IO")
+Rel(web_app, be_session_management, "Manages sessions and settings", "JSON/HTTP")
+Rel(web_app, be_graph_catalogue, "Fetches the focus graph", "JSON/HTTP")
+Rel(web_app, be_interaction_log, "Posts interface events", "JSON/HTTP")
+
+Rel(be_sign_in, idp, "Redirects the browser, exchanges the code", "OIDC, HTTPS")
+
+Rel(be_socket_gateway, be_chat_turn, "Dispatches questions\nand node clicks")
+Rel(be_socket_gateway, be_title_generation, "Dispatches title\nresponses")
+Rel(be_chat_turn, be_socket_gateway, "Pushes tokens")
+Rel(be_chat_turn, be_prompt_policy, "Builds the prompt for the focus")
+Rel(be_chat_turn, be_agent_runtime, "Streams the agent's events")
+Rel(be_chat_turn, be_persistence_stores, "Loads history, stores both messages")
+Rel(be_chat_turn, be_title_generation, "Asks for a title after each answer")
+Rel(be_chat_turn, be_session_management, "Finds the active session")
+
+Rel(be_title_generation, be_persistence_stores, "Renames sessions")
+Rel(be_title_generation, model, "Asks for a title", "OpenAI-style HTTPS API")
+Rel(be_session_management, be_persistence_stores, "Reads and writes sessions")
+
+Rel(be_agent_runtime, model, "Calls the model with the prompt", "OpenAI-style HTTPS API")
+Rel(be_agent_runtime, literature, "Calls search_literature", "MCP over HTTPS")
+
+Rel(be_interaction_log, langfuse, "Sends traces and events", "Langfuse SDK")
+
+Rel(be_persistence_stores, chat_db, "Sessions and messages", "SQL")
+Rel(be_persistence_stores, message_copy, "Appends each message", "Redis protocol")
+
+Rel(be_title_generation, be_socket_gateway, "Sends title events", $tags="minor")
+Rel(be_chat_turn, langfuse, "Opens the turn's trace", "Langfuse SDK", $tags="minor")
+Rel(be_agent_runtime, langfuse, "Records model and tool calls", "Langfuse SDK", $tags="minor")
+
+
+SHOW_LEGEND()
+@enduml

@@ -1,0 +1,97 @@
+@startuml 08-code-chat-turn
+title Code - Chat Turn (Backend)
+
+hide circle
+skinparam shadowing false
+skinparam ranksep 50
+skinparam nodesep 40
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+  ArrowColor #444444
+}
+skinparam package {
+  BorderColor #888888
+}
+skinparam note {
+  BackgroundColor #FFFBE6
+  BorderColor #999999
+}
+
+package "Chat Turn" {
+  class "endpoints/chat.py" as chat_py <<Python module>> {
+    async send_message(sid, data) : None
+    async select_node(sid, data) : None
+    async _resolve_active_session(user_id,\n    session_state=None, create=False) : Session | None
+    _resolve_selected_subnode(data,\n    current_node_id, current) : tuple[int, str]
+    _format_history_text(messages) : str
+    async _store_chat_message(user_id,\n    session_id, role, content) : None
+  }
+
+  class "endpoints/graph.py" as graph_py <<Python module>> {
+    user_graph_contexts : defaultdict[str, UserGraphContext]
+    default_user_graph_context() : UserGraphContext
+    async fetch_subnode_stream(user_id, question,\n    subnode, history_text="", trace_id=None,\n    session_id=None, selected_node_id=None) : None
+    --
+    SUBNODE_MAP : dict[int, str]
+    NODE_CLASSIFICATION_FILTERS : dict[int, tuple]
+  }
+
+  class "UserGraphContext" as ctx <<TypedDict in models/graph_context.py>> {
+    selected_node_id : int
+    selected_subnode : str
+    latest_question : str | None
+    previous_question : str | None
+    dialogue_state_asked : bool
+    prefetched : dict[str, str]
+    --
+    latest_keywords : list[str]  (unused)
+    pending : dict[str, Task]  (unused)
+  }
+}
+
+package "Neighbouring components, not expanded" {
+  class "config.py" as config_py <<Python module, Prompt Policy>> {
+    root_question_prompt(question, history_text="") : str
+    subnode_question_prompt(question, subnode,\n    history_text="", required_user_personas=None,\n    required_literature_kinds=None) : str
+  }
+  class "utility/chat_util.py" as chat_util <<Python module, Agent Runtime and Socket Gateway>> {
+    stream_agent_events(message, user_id,\n    trace_id, session_id) : AsyncGenerator[AgentEvent]
+    push_chat_message_stream(user_id,\n    event_type, message, subnode)
+  }
+  class "utility/session_store.py" as session_store <<Python module, Session Management>> {
+    active_session_ids : dict[str, UUID]
+  }
+  class "postgres_store, redis_store" as stores <<Persistence Stores>>
+  class "_maybe_generate_title" as titles <<Title Generation, also in chat.py>>
+}
+
+graph_py "1" *-r- "0..*" ctx : one per user,\nnever evicted
+
+chat_py ..> graph_py : focused path:\nfetch_subnode_stream
+chat_py ..> ctx : reads and writes\nthe user's focus
+chat_py ..> config_py : unfocused path:\nroot_question_prompt
+chat_py ..> chat_util : unfocused path:\nstream_agent_events
+chat_py ..> session_store : active session
+chat_py ..> stores : history, both copies
+chat_py ..> titles : after each\nstored answer
+graph_py ..> config_py : subnode_question_prompt
+graph_py ..> chat_util : stream_agent_events,\npush_chat_message_stream
+
+config_py -[hidden]r- chat_util
+chat_util -[hidden]r- session_store
+session_store -[hidden]r- stores
+stores -[hidden]r- titles
+
+note bottom of ctx
+  prefetched holds the last finished answer per focus.
+  The "yes" reply replays it. Nothing computes
+  an answer before the user asks.
+end note
+
+note top of chat_py
+  Chat Turn, Socket Gateway and
+  Title Generation share this file.
+end note
+@enduml

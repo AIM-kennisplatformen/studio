@@ -1,0 +1,86 @@
+@startuml 09-schema
+title Schema - the three data stores Studio owns
+
+hide circle
+hide methods
+skinparam shadowing false
+skinparam ranksep 50
+skinparam nodesep 50
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+  ArrowColor #444444
+}
+skinparam package {
+  BorderColor #888888
+}
+skinparam note {
+  BackgroundColor #FFFBE6
+  BorderColor #999999
+}
+
+package "Chat Database (PostgreSQL, durable, authoritative)" {
+  entity "sessions" as sessions {
+    * session_id : UUID <<PK>>
+    --
+    * user_id : TEXT  (OIDC sub, no users table)
+    * name : TEXT
+    * updated_at : TIMESTAMPTZ
+    * message_count : INT
+    * title_type : TEXT  ('dynamic' or 'static')
+    * title_overwritten : BOOLEAN
+    * last_title_message_count : INT
+  }
+  entity "session_messages" as messages {
+    * message_id : UUID <<PK>>
+    --
+    * session_id : UUID <<FK>>
+    * role : TEXT  CHECK ('ai', 'user')
+    * content : TEXT
+    * created_at : TIMESTAMPTZ
+    * updated_at : TIMESTAMPTZ
+  }
+}
+
+package "Message Copy (Redis, expiring, written and never read)" {
+  entity "chat_history:{session_id}" as rkey {
+    Redis list, one key per chat session
+    --
+    item = JSON {role, message, timestamp}
+    role : 'user' or 'assistant'
+    expires REDIS_EXPIRATION_TIME seconds\nafter the last append (default 86400)
+  }
+}
+
+package "Focus graph file (checked in, read-only, loaded at startup)" {
+  entity "nuggets" as nuggets {
+    * id : int
+    --
+    type : text
+    title : text
+  }
+  entity "relationships" as rels {
+    * id : int
+    --
+    * source_id : int
+    * target_id : int
+    label_forward, label_backward, description
+  }
+}
+
+sessions ||--o{ messages : "ON DELETE CASCADE"
+rels }o--|| nuggets : ids by convention,\nnot checked by the loader
+sessions .. rkey : same session id,\nno enforced link
+
+note bottom of nuggets
+  backend/src/knowledge-graph/example-data.json
+  13 nuggets, 12 relationships.
+  Ids 2 to 13 must match SUBNODE_MAP and
+  NODE_CLASSIFICATION_FILTERS in endpoints/graph.py.
+end note
+
+note bottom of rkey
+  Deleting a session removes its messages in
+  PostgreSQL. The Redis key stays until it expires.
+end note
+@enduml
